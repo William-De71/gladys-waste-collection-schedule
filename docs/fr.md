@@ -56,7 +56,7 @@ Certaines communes sont desservies par un organisme dont le nom diffère de la c
 | Masquer                              | vide       | types à ignorer, séparés par des points-virgules : `Sapins de Noël; Encombrants`      |
 | Rappel de la veille                  | 19 h       | heure des déclencheurs « Collecte des déchets demain », ou Désactivé                  |
 | Rappel du matin                      | 6 h        | heure du déclencheur « Collecte des déchets aujourd’hui », ou Désactivé               |
-| Mettre à jour les dates toutes les   | 12 heures  | fréquence d’interrogation des sources (6, 12 ou 24 heures)                            |
+| Mettre à jour les dates toutes les   | 12 heures  | fréquence d’interrogation des sources (6, 12 ou 24 heures, 2 jours ou 1 semaine)      |
 | Langue des textes envoyés aux scènes | Anglais    | noms de calendrier par défaut et messages d’erreur dans les variables de scène        |
 
 Renommer et masquer s’appliquent à tous les calendriers. Les noms des calendriers suivent la langue de chaque utilisateur.

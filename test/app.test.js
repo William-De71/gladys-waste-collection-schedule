@@ -246,6 +246,42 @@ test('an engine timeout keeps the last good dates', async () => {
   }
 });
 
+test('a weekly refresh; a failing source is still tried again every day', async () => {
+  let fail = false;
+  const { bridge, clock, app, cleanup } = await setup({
+    config: { ...CONFIG, refresh_hours: '168' },
+    answers: {
+      opendata_bordeauxmetropole_fr: () => {
+        if (fail) {
+          throw new BridgeError('timeout', 'no answer after 100 s');
+        }
+        return OK;
+      },
+    },
+  });
+  const day = 24 * 60 * 60 * 1000;
+  const start = new Date('2026-10-15T08:00:00Z').getTime();
+  try {
+    assert.equal(bridge.calls.length, 1);
+    clock.set(start + 6 * day);
+    await app.tick();
+    assert.equal(bridge.calls.length, 1);
+    fail = true;
+    clock.set(start + 7 * day);
+    await app.tick();
+    assert.equal(bridge.calls.length, 2);
+    // The delay after a failure grows (15 minutes, 30, 1 hour...) but stays
+    // under a day, never the week of the period.
+    for (let days = 8; days <= 17; days += 1) {
+      clock.set(start + days * day);
+      await app.tick();
+      assert.equal(bridge.calls.length, days - 5, `day ${days}`);
+    }
+  } finally {
+    cleanup();
+  }
+});
+
 test('the widget: valid content, bins, refresh button', async () => {
   const { fake, bridge, cleanup } = await setup();
   try {

@@ -133,7 +133,7 @@ Eine Erinnerung kommt einmal pro Abholung, auch nach einem Neustart, bis zu 3 St
 | `hide`                      | string |          | `Art; Art`                                                                                                                               |
 | `reminder_time`             | select | `19:00`  | Erinnerung am Abend, 16:00 bis 22:00 oder `off`                                                                                          |
 | `morning_time`              | select | `06:00`  | Erinnerung am Morgen, 05:00 bis 10:00 oder `off`                                                                                         |
-| `refresh_hours`             | select | `12`     | Aktualisierung alle 6, 12 oder 24 Stunden                                                                                                |
+| `refresh_hours`             | select | `12`     | Aktualisierung alle 6, 12 oder 24 Stunden, 2 Tage oder 1 Woche                                                                           |
 | `language`                  | select | `en`     | Sprache der an Szenen gesendeten Texte (Standardnamen, Fehler)                                                                           |
 
 `name_1` … `name_3` sind zugunsten des Hauses aus dem Formular verschwunden; eine ältere Konfiguration benennt ihre Abfuhrpläne weiterhin damit.
