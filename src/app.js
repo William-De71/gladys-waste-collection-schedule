@@ -34,6 +34,8 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const TICK_MS = MINUTE;
 const RETRY_BASE_MS = 15 * MINUTE;
+// A failing source is tried again at least once a day, whatever the period.
+const MAX_RETRY_MS = 24 * HOUR;
 const WIDGET_REFRESH_SPACING_MS = 11 * 1000;
 const MAX_RAW = 3000;
 const MAX_MESSAGE = 1800;
@@ -289,7 +291,11 @@ export function createApp(
     }
     const period = config.refreshHours * HOUR;
     if (record.error) {
-      const delay = Math.min(RETRY_BASE_MS * 2 ** Math.max(0, record.failures - 1), period);
+      const delay = Math.min(
+        RETRY_BASE_MS * 2 ** Math.max(0, record.failures - 1),
+        period,
+        MAX_RETRY_MS,
+      );
       return at - record.lastAttempt >= delay;
     }
     return at - (record.fetchedAt ?? 0) >= period;
