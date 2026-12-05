@@ -1,11 +1,12 @@
 # -----------------------------------------------------------------------------
 # Dependabot: update pull requests, checked by the CI like any other.
 #
-#   - npm, weekly: the Gladys SDK first of all (new device categories and
-#     features arrive through it); the development tools share one PR;
-#   - pip, weekly: the Python packages the sources import
-#     (python/requirements.txt), in one PR;
-#   - GitHub Actions, monthly.
+#   - npm, weekly on Monday morning: every version update in one PR (the
+#     Gladys SDK included), every security fix in another, and only
+#     versions released at least 7 days ago;
+#   - pip, weekly on Monday morning: the Python packages the sources import
+#     (python/requirements.txt), in one PR, security fixes in another;
+#   - GitHub Actions, monthly (on the 1st), in one PR.
 #
 # Waste Collection Schedule itself is not a package: wcs-update.yml opens the
 # PR of each new upstream release. The Docker base image is left out on
@@ -19,16 +20,32 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
     groups:
-      dev-dependencies:
-        dependency-type: development
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      npm:
+        applies-to: version-updates
+        patterns: ['*']
 
   - package-ecosystem: pip
     directory: /python
     schedule:
       interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Paris
     groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
       python-packages:
+        applies-to: version-updates
         patterns: ['*']
     ignore:
       # icalevents 0.3.1 requires python-dateutil<3.0: lift this once it
@@ -40,3 +57,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+      time: '06:00'
+      timezone: Europe/Paris
+    groups:
+      actions:
+        patterns: ['*']
