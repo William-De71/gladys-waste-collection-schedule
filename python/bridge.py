@@ -8,14 +8,16 @@ Logs of the sources go to stderr. The Node side spawns this script with
 Requests:
   {"command": "fetch", "source": "Bordeaux", "country": "France",
    "address": {"city", "postcode", "street", "number", "url"},
-   "args": {"key": "value"}}
+   "args": {"key": "value"}, "language": "fr"}
     -> {"ok": true, "title": "Bordeaux", "module": "opendata_bordeauxmetropole_fr",
         "collections": [{"date": "2026-10-15", "type": "Recycling", "icon": "mdi:recycle"}]}
     The source is a module name, the title of an entry of sources.json, or
     empty (found from the town). The address fields go to the parameters of
     the source that mean the same thing (FIELD_PARAMS), `args` (the advanced
     `key=value` of the user) last; a French INSEE code is looked up from the
-    town (geo.api.gouv.fr).
+    town (geo.api.gouv.fr). From Waste Collection Schedule 3.0, the standard
+    waste types of a source are named in `language` (in English without one,
+    or for a language the library lacks).
   {"command": "search", "query": "bordeaux", "limit": 8}
     -> {"ok": true, "total": 3, "results": [{"title", "country", "module",
           "default_params", "params": [{"name", "required", "field", "label"}],
@@ -32,11 +34,13 @@ Errors: {"ok": false, "kind": "not_found" | "no_source" | "ambiguous" | "missing
 
 import ast
 import datetime
+import hashlib
 import importlib
 import json
 import logging
 import os
 import sys
+import time
 import unicodedata
 import urllib.parse
 import urllib.request
@@ -50,6 +54,17 @@ MAX_SUGGESTIONS = 20
 MAX_CANDIDATES = 10
 GEO_API = os.environ.get("WCS_GEO_API", "https://geo.api.gouv.fr")
 GEO_TIMEOUT_S = 10
+
+# The files that 3.0 sources download (a calendar PDF, an ICS file) are kept
+# here with the version the server gave them (ETag, Last-Modified): the next
+# fetch only asks whether they changed, and a "304 Not Modified" costs a few
+# hundred bytes instead of the file. No folder, no cache.
+CACHE_DIR = os.environ.get("WCS_CACHE_DIR", "")
+CACHE_MAX_BYTES = 10 * 1024 * 1024
+# Downloaded in full again after a week, should a server wrongly answer 304;
+# forgotten after a month without use (last half-year's calendar).
+CACHE_REVALIDATE_S = 7 * 24 * 3600
+CACHE_FORGET_S = 30 * 24 * 3600
 
 # The parameter names the sources use for each field of the form. Names are
 # matched exactly, never guessed: a source whose parameters are not here gets
@@ -77,6 +92,21 @@ FIELD_PARAMS = {
     "insee": {"insee_code", "code_insee", "insee"},
 }
 PARAM_FIELD = {name: field for field, names in FIELD_PARAMS.items() for name in names}
+
+# Waste Collection Schedule 3.0 sources declare each parameter as a standard
+# concept bound to their own name (`street(field="strassenname")`): the
+# concept (a `field_terms` key) gives the form field when the name is not in
+# FIELD_PARAMS. Only for free text: a select or a cascade expects the ids or
+# the options of the provider, not what the user typed.
+TERM_FIELDS = {
+    "municipality": "city",
+    "city": "city",
+    "street": "street",
+    "house_number": "number",
+    "postcode": "postcode",
+    "address": "address",
+}
+TEXT_WIDGETS = {"text", "postcode", "address"}
 
 
 def respond(payload):
@@ -120,20 +150,23 @@ def fetch(request):
     except Exception as error:  # a source with a missing dependency
         return fail("not_found", f"cannot load source {module_name}: {error}")
 
-    params = source_params(module_name)
-    labels = param_labels(module)
+    params, labels = describe_source(module_name, module)
+    fields = {param["name"]: param["field"] for param in params if param["field"]}
     built = build_args(params, found["default_params"], address, args, labels)
     if not built["ok"]:
         return built
     args = built["args"]
+    language = display_language(request.get("language"))
 
     exceptions = importlib.import_module(f"{PACKAGE}.exceptions")
     try:
         source = module.Source(**args)
+        if pipeline_class(module) is not None:
+            use_cache(source)
     except TypeError as error:
         return fail("bad_args", error)
     except exceptions.SourceArgumentException as error:
-        return argument_error(error, labels)
+        return argument_error(error, labels, fields)
     except exceptions.SourceArgumentExceptionMultiple as error:
         return fail("bad_args", error.message, argument=", ".join(error.arguments))
     except Exception as error:
@@ -142,7 +175,7 @@ def fetch(request):
     try:
         entries = source.fetch()
     except exceptions.SourceArgumentException as error:
-        return argument_error(error, labels)
+        return argument_error(error, labels, fields)
     except exceptions.SourceArgumentExceptionMultiple as error:
         return fail("bad_args", error.message, argument=", ".join(error.arguments))
     except Exception as error:
@@ -154,6 +187,11 @@ def fetch(request):
         date = entry.date
         if isinstance(date, datetime.datetime):
             date = date.date()
+        # 3.0: a standard waste type is named in the display language asked
+        # for (English otherwise). Older versions have no such thing.
+        set_language = getattr(entry, "set_display_language", None)
+        if language and callable(set_language):
+            set_language(language)
         waste_type = str(entry.type or "").strip()
         if not waste_type:
             continue
@@ -162,13 +200,154 @@ def fetch(request):
         )
     return {
         "ok": True,
-        "title": found["title"] or getattr(module, "TITLE", module_name),
+        # A 3.0 source holds its metadata on the class, an older one on the module.
+        "title": found["title"]
+        or getattr(module, "TITLE", None)
+        or getattr(getattr(module, "Source", None), "TITLE", None)
+        or module_name,
         "module": module_name,
         "collections": collections,
     }
 
 
-def argument_error(error, labels=None):
+class CachedSession:
+    """The session of a 3.0 source, with conditional GET requests.
+
+    A file the server gave an ETag or a Last-Modified date is stored in
+    CACHE_DIR; the next GET of the same request asks the server whether it
+    changed (If-None-Match, If-Modified-Since) and, on "304 Not Modified",
+    the source gets the stored file as if it had been downloaded. Everything
+    else (POST, pages the server forbids to store, files without a version)
+    goes to the session unchanged.
+    """
+
+    def __init__(self, session, folder):
+        self._session = session
+        self._folder = folder
+
+    def __getattr__(self, name):
+        return getattr(self._session, name)
+
+    def get(self, url, **kwargs):
+        return self.request("GET", url, **kwargs)
+
+    def request(self, method, url, **kwargs):
+        if str(method).upper() != "GET" or kwargs.get("stream"):
+            return self._session.request(method, url, **kwargs)
+        key = cache_key(url, kwargs)
+        meta = read_cache_meta(self._folder, key)
+        headers = dict(kwargs.get("headers") or {})
+        if meta and time.time() - meta.get("stored", 0) < CACHE_REVALIDATE_S:
+            if meta.get("etag"):
+                headers["If-None-Match"] = meta["etag"]
+            if meta.get("last_modified"):
+                headers["If-Modified-Since"] = meta["last_modified"]
+        conditional = "If-None-Match" in headers or "If-Modified-Since" in headers
+        response = self._session.request("GET", url, **{**kwargs, "headers": headers})
+        if response.status_code == 304 and conditional:
+            body = read_cache_body(self._folder, key)
+            if body is not None:
+                logging.getLogger(__name__).debug("not modified, from the cache: %s", url)
+                return replay(response, meta, body)
+            # The stored file is gone: download it again.
+            response = self._session.request("GET", url, **kwargs)
+        if response.status_code == 200:
+            try:
+                store_cache(self._folder, key, url, response)
+            except Exception:  # the cache never breaks a fetch
+                logging.getLogger(__name__).debug("cache not written", exc_info=True)
+        return response
+
+
+def use_cache(source):
+    """Put the conditional cache in front of the session of a 3.0 source."""
+    if not CACHE_DIR or not hasattr(source, "_session"):
+        return
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        forget_old_cache(CACHE_DIR)
+        source._session = CachedSession(source.session, CACHE_DIR)
+    except Exception:
+        logging.getLogger(__name__).debug("no cache", exc_info=True)
+
+
+def cache_key(url, kwargs):
+    request = [url] + [kwargs.get(name) for name in ("params", "headers", "data", "json")]
+    text = json.dumps(request, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def read_cache_meta(folder, key):
+    try:
+        with open(os.path.join(folder, f"{key}.json"), encoding="utf-8") as handle:
+            meta = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def read_cache_body(folder, key):
+    path = os.path.join(folder, f"{key}.body")
+    try:
+        with open(path, "rb") as handle:
+            body = handle.read()
+        os.utime(os.path.join(folder, f"{key}.json"))  # still in use
+        return body
+    except OSError:
+        return None
+
+
+def store_cache(folder, key, url, response):
+    etag = response.headers.get("ETag")
+    last_modified = response.headers.get("Last-Modified")
+    control = (response.headers.get("Cache-Control") or "").lower()
+    body = response.content
+    if not (etag or last_modified) or "no-store" in control or len(body) > CACHE_MAX_BYTES:
+        return
+    meta = {
+        "url": str(url),
+        "etag": etag,
+        "last_modified": last_modified,
+        "content_type": response.headers.get("Content-Type"),
+        "stored": time.time(),
+    }
+    write_atomic(os.path.join(folder, f"{key}.body"), body)
+    write_atomic(os.path.join(folder, f"{key}.json"), json.dumps(meta).encode("utf-8"))
+
+
+def write_atomic(path, data):
+    temporary = f"{path}.tmp"
+    with open(temporary, "wb") as handle:
+        handle.write(data)
+    os.replace(temporary, path)
+
+
+def replay(response, meta, body):
+    """The 304 answer, turned into the 200 it stands for."""
+    response.status_code = 200
+    response.reason = "OK"
+    response.ok = True
+    response.content = body
+    if meta.get("content_type") and not response.headers.get("Content-Type"):
+        response.headers["Content-Type"] = meta["content_type"]
+    return response
+
+
+def forget_old_cache(folder):
+    limit = time.time() - CACHE_FORGET_S
+    for name in os.listdir(folder):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(folder, name)
+        try:
+            if os.path.getmtime(path) < limit:
+                os.remove(path)
+                os.remove(path[: -len(".json")] + ".body")
+        except OSError:
+            pass
+
+
+def argument_error(error, labels=None, fields=None):
     suggestions = getattr(error, "suggestions", None)
     if suggestions is not None:
         suggestions = [str(item) for item in list(suggestions)[:MAX_SUGGESTIONS]]
@@ -177,7 +356,7 @@ def argument_error(error, labels=None):
         "bad_args",
         getattr(error, "message", str(error)),
         argument=argument,
-        field=PARAM_FIELD.get(argument),
+        field=(fields or {}).get(argument) or PARAM_FIELD.get(argument),
         label=(labels or {}).get(argument),
         suggestions=suggestions,
     )
@@ -253,7 +432,7 @@ def build_args(params, defaults, address, extra, labels):
     given = dict(defaults)
     mapped = {}
     for param in params:
-        field = PARAM_FIELD.get(param["name"])
+        field = param.get("field")
         if field and field not in mapped.values():
             mapped[param["name"]] = field
     fields_used = set(mapped.values())
@@ -278,7 +457,7 @@ def build_args(params, defaults, address, extra, labels):
             given[name] = code["code"]
 
     missing = [
-        {"name": param["name"], "field": PARAM_FIELD.get(param["name"]),
+        {"name": param["name"], "field": param.get("field"),
          "label": labels.get(param["name"])}
         for param in params
         if param["required"] and not param.get("var_keyword") and param["name"] not in given
@@ -399,6 +578,116 @@ def source_labels(tree):
     return {}
 
 
+def describe_source(module_name, module=None):
+    """`(params, labels)` of a source: `params` is `[{"name", "required",
+    "field"}]` (`var_keyword` too for a `**kwargs`), `labels` is
+    `{param: {language: label}}`.
+
+    A Waste Collection Schedule 3.0 source (a BaseSource) declares its
+    parameters in PARAMS, which only the imported class holds. An older one
+    is read from the signature of Source.__init__ without importing it: the
+    search lists several sources, and importing one may be slow or fail on a
+    missing dependency.
+    """
+    tree = parse_source(module_name)
+    if module is None and declares_params(tree):
+        try:
+            module = importlib.import_module(f"{PACKAGE}.source.{module_name}")
+        except Exception:
+            module = None
+    pipeline = pipeline_class(module)
+    if pipeline is not None:
+        return pipeline_params(pipeline)
+    params = [
+        {**param, "field": PARAM_FIELD.get(param["name"])}
+        for param in source_params(module_name, tree)
+    ]
+    labels = param_labels(module) if module is not None else source_labels(tree)
+    return params, labels
+
+
+def declares_params(tree):
+    """Whether the Source class assigns PARAMS: a 3.0 source, read from its file."""
+    for node in tree.body if tree is not None else []:
+        if isinstance(node, ast.ClassDef) and node.name == "Source":
+            for item in node.body:
+                if isinstance(item, ast.Assign):
+                    targets = item.targets
+                elif isinstance(item, ast.AnnAssign):
+                    targets = [item.target]
+                else:
+                    continue
+                if any(isinstance(target, ast.Name) and target.id == "PARAMS"
+                       for target in targets):
+                    return True
+    return False
+
+
+def pipeline_class(module):
+    """The Source class of a 3.0 source (a BaseSource), else None."""
+    source = getattr(module, "Source", None)
+    if not isinstance(source, type):
+        return None
+    try:
+        base = importlib.import_module(f"{PACKAGE}.base_source").BaseSource
+    except (ImportError, AttributeError):  # before 3.0
+        return None
+    return source if issubclass(source, base) else None
+
+
+def pipeline_params(source):
+    """`(params, labels)` from the PARAMS of a 3.0 source (config_params).
+
+    A field must be given when its parameter is required, has no default and
+    is not part of mutually exclusive groups (`alternatives`, which the
+    source checks itself). The labels are those of the standard concepts, in
+    every language of Waste Collection Schedule.
+    """
+    terms = term_keys()
+    params = []
+    labels = {}
+    for param in getattr(source, "PARAMS", None) or ():
+        widgets = {}
+        for member in getattr(param, "members", None) or (param,):
+            for name in member.fields:
+                widgets[name] = member.widget
+        labels.update(labels_from(param.labels))
+        for name in param.fields:
+            field = PARAM_FIELD.get(name)
+            if field is None and widgets.get(name) in TEXT_WIDGETS:
+                field = TERM_FIELDS.get(terms.get((labels.get(name) or {}).get("en")))
+            params.append(
+                {
+                    "name": name,
+                    "required": bool(param.required)
+                    and not param.groups
+                    and name not in param.defaults,
+                    "field": field,
+                }
+            )
+    return params, labels
+
+
+def term_keys():
+    """`{English label: concept}` of the standard fields of 3.0 (field_terms)."""
+    try:
+        terms = importlib.import_module(f"{PACKAGE}.field_terms").ALL_TERMS
+    except (ImportError, AttributeError):
+        return {}
+    return {term.labels.get("en"): term.key for term in terms}
+
+
+def display_language(value):
+    """The language asked for the waste types (`fr`, `pt-BR`), else None."""
+    if (
+        isinstance(value, str)
+        and 0 < len(value) <= 10
+        and all(ch.isalpha() or ch == "-" for ch in value)
+    ):
+        return value
+    return None
+
+
 def parameters_of(arguments):
     positional = arguments.posonlyargs + arguments.args
     first_default = len(positional) - len(arguments.defaults)
@@ -446,16 +735,15 @@ def search(request):
     for _rank, _length, country, entry in matches[:limit]:
         module = entry.get("module")
         if module not in params_cache:
-            tree = parse_source(module)
-            labels = source_labels(tree)
+            params, labels = describe_source(module)
             params_cache[module] = [
                 {
                     "name": param["name"],
                     "required": param["required"],
-                    "field": PARAM_FIELD.get(param["name"]),
+                    "field": param["field"],
                     "label": labels.get(param["name"]),
                 }
-                for param in source_params(module, tree)
+                for param in params
                 if not param.get("var_keyword")
             ]
         results.append(

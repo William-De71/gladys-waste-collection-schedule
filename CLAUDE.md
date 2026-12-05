@@ -43,7 +43,8 @@ index.js                     SDK wiring only: createApp(gladys, { bridge, store 
 src/app.js                   every handler, the one-minute tick, the publications
 src/bridge.js                spawns python/bridge.py: one process at a time, timeout, minimal env
 python/bridge.py             fetch / search / version over stdin-stdout JSON; finds the source
-                             from the town, maps the address onto its parameters, INSEE code
+                             from the town, maps the address onto its parameters, INSEE code,
+                             conditional cache of the files 3.0 sources download (/data/cache)
 python/check_sources.py      smoke test: every bundled source imports (CI, wcs-update.yml)
 src/config.js                config_schema -> slots (house, country, address, source, advanced
                              key=value arguments), renames
@@ -69,7 +70,8 @@ src/time.js                  calendar dates in the timezone of the house (TZ)
 - **Scene events** on transitions only, flat scalar data; `fetch_failed`
   never after a refresh asked by a scene action (loop risk).
 - **The engine**: never pass the Gladys token or anything from the config but
-  the source, the country, the address and the advanced arguments to Python.
+  the source, the country, the address, the advanced arguments and the
+  language to Python.
   The INSEE lookup (geo.api.gouv.fr) sends the town and the postcode, never
   the street. One process at a time (256 MB for
   Node and Python together). A new Python import of a source = a line in
@@ -77,13 +79,15 @@ src/time.js                  calendar dates in the timezone of the house (TZ)
 - **Upstream library**: update it only through `wcs-update.yml` (version and
   archive checksum together in the Dockerfile).
 - **The container rootfs is read-only**: the only writable folder is /data
-  (state file, TMPDIR and HOME of Python).
+  (state file, TMPDIR and HOME of Python, `cache/` of the downloaded files).
 - **Widget content**: after any change, run `docs/illustrations/render.sh` and
   look at the four images; card dates are `YYYY-MM-DDT00:00:00.000Z` (shown
   as a calendar day by the Gladys front).
 - **The form**: no JSON for the user. The address fields are mapped onto the
   parameters of the source by exact names (`FIELD_PARAMS` in
-  python/bridge.py, mirrored by `FIELD_MESSAGES` in src/app.js); a tie
+  python/bridge.py, mirrored by `FIELD_MESSAGES` in src/app.js), or for a
+  Waste Collection Schedule 3.0 source by the standard concept it declares
+  for a free-text parameter (`TERM_FIELDS`); a tie
   between sources is an `ambiguous` error listing them, never a guess. The
   schedule is named after its house (`location: true`, GET /house); `name_<n>`
   left the form but is still read.
@@ -107,5 +111,12 @@ src/time.js                  calendar dates in the timezone of the house (TZ)
 - A card `date` other than midnight UTC is shown with a time by the Gladys
   front.
 - Waste types have no identifier upstream: event ids use the type name.
+  From Waste Collection Schedule 3.0, sources name their standard types in
+  the language of the configuration: changing it renames them (new event
+  ids, renames and hidden types to write again).
+- Waste Collection Schedule 3.0 sources are `BaseSource` classes: their
+  parameters are the `PARAMS` of the imported class (no `__init__`
+  signature), their metadata (TITLE…) is on the class. Tell them apart with
+  `issubclass`, never by the truthiness of `PARAMS`.
 - Running the validator of the Gladys core outside its repository creates a
   `gladys-development.duckdb` file in the current folder.
