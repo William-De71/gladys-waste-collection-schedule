@@ -57,9 +57,9 @@ Manche Orte werden von einem Entsorger mit anderem Namen bedient (ein Ort eines 
 | Erinnerung am Vorabend                 | 19:00      | Uhrzeit der Auslöser „Müllabfuhr morgen“, oder Aus                                                                                                                           |
 | Erinnerung am Morgen                   | 06:00      | Uhrzeit des Auslösers „Müllabfuhr heute“, oder Aus                                                                                                                           |
 | Termine aktualisieren alle             | 12 Stunden | wie oft die Quellen abgefragt werden (6, 12 oder 24 Stunden, 2 Tage oder 1 Woche); täglich, wenn eine Abfallart nach der nächsten Aktualisierung keinen bekannten Termin hat |
-| Sprache der an Szenen gesendeten Texte | Englisch   | Standardnamen der Abfuhrpläne und Fehlermeldungen in den Szenen-Variablen                                                                                                    |
+| Sprache der an Szenen gesendeten Texte | Englisch   | Standardnamen der Abfuhrpläne, Fehlermeldungen in den Szenen-Variablen und die Abfallarten, die die Quellen übersetzen                                                       |
 
-Umbenennen und Ausblenden gelten für alle Abfuhrpläne. Die Kalendernamen folgen der Sprache jedes Benutzers.
+Umbenennen und Ausblenden gelten für alle Abfuhrpläne, mit den Namen der Quellen: Eine Quelle, die ihre Abfallarten übersetzt, benennt sie in dieser Sprache. Die Kalendernamen folgen der Sprache jedes Benutzers.
 
 ## Verwendung
 

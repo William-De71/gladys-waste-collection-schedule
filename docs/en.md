@@ -57,9 +57,9 @@ Some towns are served by an operator whose name differs from the town (a village
 | Evening reminder                     | 19:00    | time of the "Waste collection tomorrow" triggers, or Off                                                                                   |
 | Morning reminder                     | 06:00    | time of the "Waste collection today" trigger, or Off                                                                                       |
 | Update the dates every               | 12 hours | how often the sources are asked (6, 12 or 24 hours, 2 days or 1 week); every day when a waste type has no known date after the next update |
-| Language of the texts sent to scenes | English  | default schedule names and error messages in the scene variables                                                                           |
+| Language of the texts sent to scenes | English  | default schedule names, error messages in the scene variables, and the waste types the sources translate                                   |
 
-Rename and hide apply to every schedule. The calendar names use the language of each user.
+Rename and hide apply to every schedule, with the names the sources give: a source that translates its waste types names them in this language. The calendar names use the language of each user.
 
 ## Usage
 
