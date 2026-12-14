@@ -3,14 +3,14 @@
 # Pinned: the image must build the same tomorrow. Dependabot updates them.
 beautifulsoup4==4.15.0
 certifi==2026.11.20
-curl_cffi==0.17.0
-icalendar==7.3.2
+curl_cffi==0.17.1
+icalendar==7.3.3
 icalevents==0.3.2
 jinja2==3.1.6
 lxml==6.2.1
 pdfminer.six==20260107
 pycryptodome==4.7.0
-pypdf==7.2.0
+pypdf==7.3.1
 python-dateutil==2.9.0.post0
 pytz==2026.6
 requests==2.34.2
