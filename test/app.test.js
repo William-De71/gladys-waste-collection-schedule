@@ -433,6 +433,79 @@ test('configuration: renames, hidden types, invalid arguments, removed schedule'
   }
 });
 
+test('a new language fetches the waste types again, in that language', async () => {
+  const { fake, bridge, app, store, cleanup } = await setup();
+  try {
+    assert.equal(bridge.calls[0].language, 'fr');
+    await fake.configUpdated(CONFIG);
+    await app.tick();
+    assert.equal(bridge.calls.length, 1);
+    await fake.configUpdated({ ...CONFIG, language: 'de' });
+    await app.tick();
+    assert.equal(bridge.calls.length, 2);
+    assert.equal(bridge.calls[1].language, 'de');
+    await app.tick();
+    assert.equal(bridge.calls.length, 2);
+    // Data fetched before the language was sent: kept until the next refresh.
+    store.updateSlot('1', { language: null });
+    await fake.configUpdated(CONFIG);
+    await app.tick();
+    assert.equal(bridge.calls.length, 2);
+  } finally {
+    cleanup();
+  }
+});
+
+test('Waste Collection Schedule 3.0: a new language keeps the events, renames and hidden types', async () => {
+  const NAMES = {
+    general_waste: ['General Waste', 'Ordures ménagères', 'Restmüll'],
+    glass: ['Glass', 'Verre', 'Glas'],
+  };
+  const name = (id, language) => NAMES[id][{ en: 0, fr: 1, de: 2 }[language]];
+  const answer = (args, { language }) => ({
+    ok: true,
+    title: 'Bordeaux Métropole',
+    collections: [
+      { date: '2026-10-16', type: name('general_waste', language), type_id: 'general_waste' },
+      { date: '2026-10-19', type: name('general_waste', language), type_id: 'general_waste' },
+      { date: '2026-10-23', type: name('glass', language), type_id: 'glass' },
+      // A label the library does not know: the same in every language, no id.
+      { date: '2026-10-24', type: 'Encombrants' },
+    ],
+    type_names: NAMES,
+  });
+  // Written with the French names.
+  const config = { ...CONFIG, rename: 'Ordures ménagères=Bac gris', hide: 'Verre' };
+  const { fake, app, bridge, cleanup } = await setup({
+    config,
+    answers: { opendata_bordeauxmetropole_fr: answer },
+  });
+  const events = () =>
+    eventsOf(fake, ':john:schedule-1').map((event) => [
+      event.external_id.split(':').slice(-2).join(':'),
+      event.name,
+    ]);
+  try {
+    const before = events();
+    assert.deepEqual(before, [
+      ['2026-10-16:general_waste', 'Bac gris'],
+      ['2026-10-19:general_waste', 'Bac gris'],
+      ['2026-10-24:encombrants', 'Encombrants'],
+    ]);
+    await fake.configUpdated({ ...config, language: 'de' });
+    await app.tick();
+    assert.equal(bridge.calls.at(-1).language, 'de');
+    assert.deepEqual(events(), before);
+    // A rename written with the id, or in another language, matches too.
+    await fake.configUpdated({ ...config, language: 'de', rename: 'general_waste=Grau' });
+    await app.tick();
+    assert.equal(events()[0][1], 'Grau');
+    assert.equal(events()[0][0], '2026-10-16:general_waste');
+  } finally {
+    cleanup();
+  }
+});
+
 test('the form: a house names the schedule, the address reaches the engine', async () => {
   const config = {
     house_1: 'main-house',
@@ -466,6 +539,8 @@ test('the form: a house names the schedule, the address reaches the engine', asy
       country: 'France',
       address: { city: 'Bordeaux', street: 'Cours Pasteur', number: '20' },
       args: {},
+      // The waste types of Waste Collection Schedule 3.0 are named in it.
+      language: 'fr',
     });
     assert.deepEqual(bridge.calls[1].address, { url: 'https://example.org/verre.ics' });
     // One house, two schedules: the source tells them apart.
