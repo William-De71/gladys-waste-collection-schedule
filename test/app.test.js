@@ -219,6 +219,67 @@ test('a failing source: one fetch_failed event, a retry later, the error shown',
   }
 });
 
+test('an update of the integration asks for the failing schedules again, once', async () => {
+  const { store, cleanup } = tempStore();
+  const clock = fakeClock('2026-10-15T08:00:00Z');
+  const config = { ...CONFIG, name_2: 'Bureau', city_2: 'Dijon' };
+  const down = { ok: false, kind: 'fetch', error: 'HTTPError: 503' };
+  const failed = (fake) => fake.sceneEvents.filter((event) => event.key === 'fetch_failed').length;
+  /** One start of a version of the integration, on the same state file. */
+  const start = async (version, dijon) => {
+    const gladys = createFakeGladys({ config, calendarAccounts: [JOHN] });
+    const bridge = fakeBridge({
+      opendata_bordeauxmetropole_fr: OK,
+      ...(dijon && { Dijon: dijon }),
+    });
+    const app = createApp(gladys, {
+      bridge,
+      store,
+      version,
+      now: clock.now,
+      timeZone: TZ,
+      sleep: async () => {},
+      logger: silentLogger,
+    });
+    await gladys.connect();
+    await app.tick();
+    return { fake: gladys.fake, app, bridge, towns: () => bridge.calls.map((c) => c.address.city) };
+  };
+  try {
+    // A version before this one: it wrote no version in the state file.
+    const former = await start(undefined);
+    assert.equal(failed(former.fake), 1);
+    // Many failures: the next retry is hours away.
+    store.updateSlot('2', { failures: 8 });
+
+    clock.set('2026-10-15T08:01:00Z');
+    const same = await start(undefined);
+    assert.deepEqual(same.towns(), []);
+
+    // The update: the failing schedule only, and no second fetch_failed event.
+    const updated = await start('1.0.0', down);
+    assert.deepEqual(updated.towns(), ['Dijon']);
+    assert.equal(failed(updated.fake), 0);
+    assert.equal(updated.fake.connectionStatus.connected, false);
+
+    // A restart of the same version waits, from 15 minutes again.
+    clock.set('2026-10-15T08:10:00Z');
+    const restarted = await start('1.0.0', OK);
+    assert.deepEqual(restarted.towns(), []);
+    clock.set('2026-10-15T08:16:00Z');
+    await restarted.app.tick();
+    assert.deepEqual(restarted.towns(), ['Dijon']);
+    assert.equal(restarted.fake.connectionStatus.connected, true);
+
+    // Nothing failing: an update asks for nothing.
+    const next = await start('1.0.1', OK);
+    assert.deepEqual(next.towns(), []);
+    assert.equal(store.appVersion(), '1.0.1');
+  } finally {
+    cleanup();
+  }
+});
+
 test('an engine timeout keeps the last good dates', async () => {
   let fail = false;
   const { fake, clock, app, cleanup } = await setup({
@@ -690,7 +751,7 @@ test('from 2.x to 3.0: another address drops the former names, a new schedule ha
   const { fake, app, store, cleanup } = await setup({
     config,
     answers: {
-      'Lyon': answer,
+      Lyon: answer,
       Beaune: answer,
       Bordeaux: () => ({ ...standard([], { language: 'fr' }), module: 'other_fr' }),
     },

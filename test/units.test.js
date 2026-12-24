@@ -417,11 +417,14 @@ test('state file: a file from before the language is read, the language kept', (
     const store = createStore(path);
     assert.equal(store.language(), null);
     assert.equal(store.languageMoved(), false);
+    assert.equal(store.appVersion(), null);
     store.setLanguage('fr');
     store.markLanguageMoved();
+    store.setAppVersion('1.0.0');
     const reloaded = createStore(path);
     assert.equal(reloaded.language(), 'fr');
     assert.equal(reloaded.languageMoved(), true);
+    assert.equal(reloaded.appVersion(), '1.0.0');
     assert.deepEqual(reloaded.slots(), ['1']);
   } finally {
     cleanup();

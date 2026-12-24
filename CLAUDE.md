@@ -51,7 +51,8 @@ src/config.js                config_schema -> slots (house, country, address, so
 src/schedule.js              collections: window, renames, hidden types, next ones, type keys
 src/names.js                 waste type names from before Waste Collection Schedule 3.0, kept
                              (label of the provider, names of the standard type, then dates)
-src/store.js                 /data/state.json: raw dates per slot, errors, reminders fired
+src/store.js                 /data/state.json: raw dates per slot, errors, reminders fired,
+                             last version started (an update retries the failing slots)
 src/calendar.js              one calendar per slot and user, windows of 500 events
 src/events.js                reminders (collection_tomorrow / waste_type_tomorrow / collection_today)
 src/widgets.js               the `upcoming` widget (pure, reused by docs/illustrations/gen.mjs)

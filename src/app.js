@@ -48,6 +48,7 @@ const MAX_MESSAGE = 1800;
  * @param {object} deps - Dependencies.
  * @param {object} deps.bridge - Engine client (bridge.js).
  * @param {object} deps.store - State file (store.js).
+ * @param {string} [deps.version] - Version of the integration.
  * @param {Function} [deps.now] - Clock.
  * @param {string} [deps.timeZone] - Timezone of the house (TZ by default).
  * @param {Function} [deps.sleep] - Delay between calendar writes.
@@ -56,7 +57,7 @@ const MAX_MESSAGE = 1800;
  */
 export function createApp(
   gladys,
-  { bridge, store, now = () => new Date(), timeZone, sleep, logger = sdkLogger },
+  { bridge, store, version, now = () => new Date(), timeZone, sleep, logger = sdkLogger },
 ) {
   // Its `language` is always a real one: `auto` is resolved (readConfig).
   let config = withLanguage(normalizeConfig(gladys.config ?? {}), store.language());
@@ -392,6 +393,24 @@ export function createApp(
     return runsOut || lastOfType.size === 0 ? AT_LEAST_DAILY_MS : period;
   };
 
+  /**
+   * An update may bring the missing source of a schedule or repair a failing
+   * one: the first start of a new version asks for them again at once, instead
+   * of up to a day later. The error stays until then, so `fetch_failed` is not
+   * fired again if nothing changed.
+   */
+  const retryAfterUpdate = () => {
+    if (!version || store.appVersion() === version) {
+      return;
+    }
+    for (const slot of store.slots()) {
+      if (store.slot(slot).error) {
+        store.updateSlot(slot, { lastAttempt: null, failures: 0 });
+      }
+    }
+    store.setAppVersion(version);
+  };
+
   // --- Publishing --------------------------------------------------------------
 
   const calendarSync = createCalendarSync(gladys, {
@@ -632,6 +651,7 @@ export function createApp(
   gladys.on('connected', async () => {
     config = await readConfig(await moveToAutoLanguage(gladys.config));
     dropRemovedSlots();
+    retryAfterUpdate();
     await loadHouses();
     logger.info(`connected, ${config.slots.length} schedule(s)`);
     lastConnection = null;

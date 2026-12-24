@@ -3,6 +3,7 @@
 // (the only writable place of the container):
 //   - per schedule slot: the raw collections of the last successful fetch,
 //     what they were fetched with, and the last error;
+//   - the version of the integration that wrote it, to notice an update;
 //   - the language of Gladys, once a user of the calendar told it: the names
 //     do not change when the users do;
 //   - the scene events already fired (a restart at 19:30 does not remind the
@@ -51,7 +52,14 @@ export function emptySlot() {
  * @returns {object} The store.
  */
 export function createStore(path = `${process.env.WCS_DATA_DIR || '/data'}/state.json`, logger) {
-  let state = { version: VERSION, slots: {}, fired: {}, language: null, languageMoved: false };
+  let state = {
+    version: VERSION,
+    appVersion: null,
+    slots: {},
+    fired: {},
+    language: null,
+    languageMoved: false,
+  };
   try {
     const loaded = JSON.parse(readFileSync(path, 'utf8'));
     if (loaded?.version === VERSION) {
@@ -106,6 +114,15 @@ export function createStore(path = `${process.env.WCS_DATA_DIR || '/data'}/state
     /** @returns {string[]} Slots with a record. */
     slots() {
       return Object.keys(state.slots);
+    },
+    /** @returns {string|null} The version last started, null when an older one wrote the file. */
+    appVersion() {
+      return state.appVersion;
+    },
+    /** @param {string} version - The version of the integration, from now on. */
+    setAppVersion(version) {
+      state.appVersion = version;
+      save();
     },
     /** @returns {string|null} The language of Gladys, null while unknown. */
     language() {
