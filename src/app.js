@@ -23,7 +23,7 @@ import { createCalendarSync } from './calendar.js';
 import { normalizeConfig } from './config.js';
 import { dueReminders, fetchFailedData, TRIGGERS } from './events.js';
 import { LANGUAGES, pick, t, text, truncate } from './i18n.js';
-import { cleanCollections, scheduleName, upcomingDays } from './schedule.js';
+import { cleanCollections, cleanTypeNames, scheduleName, upcomingDays } from './schedule.js';
 import { localClock } from './time.js';
 import { ALL, buildUpcomingWidget, relativeDay, WIDGET_ACTIONS, WIDGET_KEY } from './widgets.js';
 
@@ -109,8 +109,10 @@ export function createApp(
 
   // --- Views of the schedules ------------------------------------------------
 
-  const collectionsOf = (slot, day = currentDay()) =>
-    cleanCollections(store.slot(slot.slot).raw, config, day);
+  const collectionsOf = (slot, day = currentDay()) => {
+    const record = store.slot(slot.slot);
+    return cleanCollections(record.raw, config, day, record.typeNames);
+  };
 
   /** @param {string} language - Names in that language. */
   const schedulesIn = (language) =>
@@ -201,6 +203,8 @@ export function createApp(
           country: slot.country,
           address: slot.address,
           args: slot.args,
+          // Waste Collection Schedule 3.0 names its standard waste types in it.
+          language: config.language,
         });
       } catch (error) {
         result = {
@@ -225,6 +229,8 @@ export function createApp(
         fetchedAt: attempt,
         lastAttempt: attempt,
         raw,
+        language: config.language,
+        typeNames: cleanTypeNames(result.type_names),
         error: null,
         failures: 0,
       });
@@ -291,6 +297,11 @@ export function createApp(
     if (record.error) {
       const delay = Math.min(RETRY_BASE_MS * 2 ** Math.max(0, record.failures - 1), period);
       return at - record.lastAttempt >= delay;
+    }
+    // The waste types were named in another language: fetch them in this one.
+    // (A record from before the language was sent has none: no refetch.)
+    if (record.language && record.language !== config.language) {
+      return true;
     }
     return at - (record.fetchedAt ?? 0) >= period;
   };

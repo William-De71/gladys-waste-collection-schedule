@@ -26,6 +26,10 @@ export function emptySlot() {
     fetchedAt: null,
     lastAttempt: null,
     raw: [],
+    // The language the waste types of `raw` were asked in.
+    language: null,
+    // The names of the standard waste types of `raw` in every language.
+    typeNames: {},
     error: null,
     failures: 0,
   };

@@ -45,7 +45,7 @@ flowchart LR
   P -- HTTPS --> Sources
 ```
 
-A one-minute tick fetches the schedules that are due (one short Python process each, one at a time), pushes the calendars of every user who enabled the integration, refreshes the widget at midnight and fires the reminders. For each schedule, `python/bridge.py` first finds the source: a module name as is, otherwise the entries of the library in the chosen country, the exact title first, then the titles starting with it, then the titles containing every word (searched with Source, or else with Town); a tie between different sources is an "ambiguous" error listing them, never a guess. It then gives the address fields to the parameters of the source that mean the same thing (`FIELD_PARAMS`, exact names), the advanced parameters last. A French source asking for an INSEE code gets it from geo.api.gouv.fr with the town and the postcode.
+A one-minute tick fetches the schedules that are due (one short Python process each, one at a time), pushes the calendars of every user who enabled the integration, refreshes the widget at midnight and fires the reminders. For each schedule, `python/bridge.py` first finds the source: a module name as is, otherwise the entries of the library in the chosen country, the exact title first, then the titles starting with it, then the titles containing every word (searched with Source, or else with Town); a tie between different sources is an "ambiguous" error listing them, never a guess. It then gives the address fields to the parameters of the source that mean the same thing (`FIELD_PARAMS`, exact names, or for a Waste Collection Schedule 3.0 source the standard concept it declares for a free-text parameter), the advanced parameters last. A French source asking for an INSEE code gets it from geo.api.gouv.fr with the town and the postcode. A file that a Waste Collection Schedule 3.0 source downloads with a version from its server (a PDF, an ICS file) is kept in `/data/cache`: the next update only asks the server whether it changed.
 
 ```mermaid
 sequenceDiagram
@@ -118,23 +118,23 @@ A reminder fires once per collection, even across restarts, up to 3 hours late i
 
 ## Configuration
 
-| Field                       | Type   | Default | Meaning                                                                                                                        |
-| --------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `house_1` … `house_3`       | select |         | house of Gladys (`source: "houses"`): names the calendar and the widget; two schedules of one house get the source in brackets |
-| `country_1` … `country_3`   | select |         | country of the library, where the source is searched                                                                           |
-| `city_1` … `city_3`         | string |         | Town: finds the source when Source is empty, and fills its town parameter                                                      |
-| `postcode_1` … `postcode_3` | string |         | Postcode                                                                                                                       |
-| `street_1` … `street_3`     | string |         | Street                                                                                                                         |
-| `number_1` … `number_3`     | string |         | Number                                                                                                                         |
-| `source_1` … `source_3`     | string |         | Source (optional): title of a source or module name, e.g. `Grand Besançon Métropole`; empty, found from the town               |
-| `url_1` … `url_3`           | string |         | ICS link (optional): alone, the `ics` source                                                                                   |
-| `args_1` … `args_3`         | string |         | Advanced parameters: `key=value; key=value`; they win over the fields above                                                    |
-| `rename`                    | string |         | `Original=New; …`                                                                                                              |
-| `hide`                      | string |         | `Type; Type`                                                                                                                   |
-| `reminder_time`             | select | `19:00` | evening reminder, 16:00 to 22:00 or `off`                                                                                      |
-| `morning_time`              | select | `06:00` | morning reminder, 05:00 to 10:00 or `off`                                                                                      |
-| `refresh_hours`             | select | `12`    | update every 6, 12 or 24 hours                                                                                                 |
-| `language`                  | select | `en`    | language of the texts sent to scenes (default names, errors)                                                                   |
+| Field                       | Type   | Default | Meaning                                                                                                                           |
+| --------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `house_1` … `house_3`       | select |         | house of Gladys (`source: "houses"`): names the calendar and the widget; two schedules of one house get the source in brackets    |
+| `country_1` … `country_3`   | select |         | country of the library, where the source is searched                                                                              |
+| `city_1` … `city_3`         | string |         | Town: finds the source when Source is empty, and fills its town parameter                                                         |
+| `postcode_1` … `postcode_3` | string |         | Postcode                                                                                                                          |
+| `street_1` … `street_3`     | string |         | Street                                                                                                                            |
+| `number_1` … `number_3`     | string |         | Number                                                                                                                            |
+| `source_1` … `source_3`     | string |         | Source (optional): title of a source or module name, e.g. `Grand Besançon Métropole`; empty, found from the town                  |
+| `url_1` … `url_3`           | string |         | ICS link (optional): alone, the `ics` source                                                                                      |
+| `args_1` … `args_3`         | string |         | Advanced parameters: `key=value; key=value`; they win over the fields above                                                       |
+| `rename`                    | string |         | `Original=New; …`                                                                                                                 |
+| `hide`                      | string |         | `Type; Type`                                                                                                                      |
+| `reminder_time`             | select | `19:00` | evening reminder, 16:00 to 22:00 or `off`                                                                                         |
+| `morning_time`              | select | `06:00` | morning reminder, 05:00 to 10:00 or `off`                                                                                         |
+| `refresh_hours`             | select | `12`    | update every 6, 12 or 24 hours                                                                                                    |
+| `language`                  | select | `en`    | language of the texts sent to scenes (default names, errors) and, from Waste Collection Schedule 3.0, of the standard waste types |
 
 `name_1` … `name_3` left the form for the house; an older configuration still names its schedules with it.
 

@@ -45,7 +45,7 @@ flowchart LR
   P -- HTTPS --> Sources
 ```
 
-Un temporizador de un minuto consulta los calendarios que tocan (un proceso Python corto cada uno, de uno en uno), envía los calendarios de cada usuario que activó la integración, actualiza el widget a medianoche y lanza los avisos. Para cada calendario, `python/bridge.py` encuentra primero la fuente: un nombre de módulo tal cual, si no las entradas de la biblioteca en el país elegido, primero el título exacto, luego los títulos que empiezan por el texto, luego los que contienen todas sus palabras (búsqueda con Fuente, si no con Municipio); un empate entre fuentes distintas es un error «ambiguous» que las lista, nunca una suposición. Después pasa los campos de dirección a los parámetros de la fuente que significan lo mismo (`FIELD_PARAMS`, nombres exactos), los parámetros avanzados al final. Una fuente francesa que pide un código INSEE lo obtiene de geo.api.gouv.fr con el municipio y el código postal.
+Un temporizador de un minuto consulta los calendarios que tocan (un proceso Python corto cada uno, de uno en uno), envía los calendarios de cada usuario que activó la integración, actualiza el widget a medianoche y lanza los avisos. Para cada calendario, `python/bridge.py` encuentra primero la fuente: un nombre de módulo tal cual, si no las entradas de la biblioteca en el país elegido, primero el título exacto, luego los títulos que empiezan por el texto, luego los que contienen todas sus palabras (búsqueda con Fuente, si no con Municipio); un empate entre fuentes distintas es un error «ambiguous» que las lista, nunca una suposición. Después pasa los campos de dirección a los parámetros de la fuente que significan lo mismo (`FIELD_PARAMS`, nombres exactos, o para una fuente de Waste Collection Schedule 3.0 el concepto estándar que declara para un parámetro de texto libre), los parámetros avanzados al final. Una fuente francesa que pide un código INSEE lo obtiene de geo.api.gouv.fr con el municipio y el código postal. Un archivo que una fuente de Waste Collection Schedule 3.0 descarga con una versión dada por su servidor (un PDF, un archivo ICS) se guarda en `/data/cache`: la siguiente actualización solo pregunta al servidor si ha cambiado.
 
 ```mermaid
 sequenceDiagram
@@ -118,23 +118,23 @@ Un aviso se envía una vez por recogida, incluso tras un reinicio, hasta 3 horas
 
 ## Configuración
 
-| Campo                       | Tipo   | Por defecto | Significado                                                                                                                                      |
-| --------------------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `house_1` … `house_3`       | select |             | casa de Gladys (`source: "houses"`): da su nombre al calendario y al widget; dos calendarios de una misma casa llevan la fuente entre paréntesis |
-| `country_1` … `country_3`   | select |             | país de la biblioteca, donde se busca la fuente                                                                                                  |
-| `city_1` … `city_3`         | string |             | Municipio: encuentra la fuente cuando Fuente está vacía, y rellena su parámetro de municipio                                                     |
-| `postcode_1` … `postcode_3` | string |             | Código postal                                                                                                                                    |
-| `street_1` … `street_3`     | string |             | Calle                                                                                                                                            |
-| `number_1` … `number_3`     | string |             | Número                                                                                                                                           |
-| `source_1` … `source_3`     | string |             | Fuente (opcional): título de una fuente o nombre de módulo, p. ej. `Grand Besançon Métropole`; vacía, se encuentra por el municipio              |
-| `url_1` … `url_3`           | string |             | Enlace ICS (opcional): solo, la fuente `ics`                                                                                                     |
-| `args_1` … `args_3`         | string |             | Parámetros avanzados: `clave=valor; clave=valor`; prevalecen sobre los campos de arriba                                                          |
-| `rename`                    | string |             | `Original=Nuevo; …`                                                                                                                              |
-| `hide`                      | string |             | `Tipo; Tipo`                                                                                                                                     |
-| `reminder_time`             | select | `19:00`     | aviso de la tarde, de 16:00 a 22:00 u `off`                                                                                                      |
-| `morning_time`              | select | `06:00`     | aviso de la mañana, de 05:00 a 10:00 u `off`                                                                                                     |
-| `refresh_hours`             | select | `12`        | actualización cada 6, 12 o 24 horas                                                                                                              |
-| `language`                  | select | `en`        | idioma de los textos enviados a las escenas (nombres por defecto, errores)                                                                       |
+| Campo                       | Tipo   | Por defecto | Significado                                                                                                                                          |
+| --------------------------- | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `house_1` … `house_3`       | select |             | casa de Gladys (`source: "houses"`): da su nombre al calendario y al widget; dos calendarios de una misma casa llevan la fuente entre paréntesis     |
+| `country_1` … `country_3`   | select |             | país de la biblioteca, donde se busca la fuente                                                                                                      |
+| `city_1` … `city_3`         | string |             | Municipio: encuentra la fuente cuando Fuente está vacía, y rellena su parámetro de municipio                                                         |
+| `postcode_1` … `postcode_3` | string |             | Código postal                                                                                                                                        |
+| `street_1` … `street_3`     | string |             | Calle                                                                                                                                                |
+| `number_1` … `number_3`     | string |             | Número                                                                                                                                               |
+| `source_1` … `source_3`     | string |             | Fuente (opcional): título de una fuente o nombre de módulo, p. ej. `Grand Besançon Métropole`; vacía, se encuentra por el municipio                  |
+| `url_1` … `url_3`           | string |             | Enlace ICS (opcional): solo, la fuente `ics`                                                                                                         |
+| `args_1` … `args_3`         | string |             | Parámetros avanzados: `clave=valor; clave=valor`; prevalecen sobre los campos de arriba                                                              |
+| `rename`                    | string |             | `Original=Nuevo; …`                                                                                                                                  |
+| `hide`                      | string |             | `Tipo; Tipo`                                                                                                                                         |
+| `reminder_time`             | select | `19:00`     | aviso de la tarde, de 16:00 a 22:00 u `off`                                                                                                          |
+| `morning_time`              | select | `06:00`     | aviso de la mañana, de 05:00 a 10:00 u `off`                                                                                                         |
+| `refresh_hours`             | select | `12`        | actualización cada 6, 12 o 24 horas                                                                                                                  |
+| `language`                  | select | `en`        | idioma de los textos enviados a las escenas (nombres por defecto, errores) y, desde Waste Collection Schedule 3.0, de los tipos de residuos estándar |
 
 `name_1` … `name_3` salieron del formulario en favor de la casa; una configuración antigua sigue nombrando sus calendarios con ellos.
 
