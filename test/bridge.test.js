@@ -275,6 +275,7 @@ test(
           ['id_voie', false, null, 'Rue'],
           ['numero_maison', false, 'number', 'Numéro'],
           ['lot', false, null, null],
+          ['batiment', false, null, null],
         ],
       );
       // Found from the town, the address on its parameters, the types in French.
@@ -326,8 +327,8 @@ test(
         english.collections.slice(0, 2).map((collection) => collection.type),
         ['General Waste', 'Recycling'],
       );
-      // What is missing, a wrong value on its form field, the exclusive groups.
-      assert.deepEqual((await fetch({})).missing, [
+      // What is missing, a wrong value on its form field.
+      assert.deepEqual((await fetch({ number: '3' })).missing, [
         {
           name: 'commune_name',
           field: 'city',
@@ -338,11 +339,34 @@ test(
       assert.equal(unknown.kind, 'bad_args');
       assert.equal(unknown.field, 'city');
       assert.deepEqual(unknown.suggestions, ['Pipeville']);
-      assert.deepEqual(await fetch({ city: 'Pipeville' }), {
+      assert.deepEqual(
+        (await fetch({})).missing.map((param) => param.name),
+        ['commune_name', 'numero_maison'],
+      );
+      // Exclusive groups: the one the form can fill, else the one started.
+      const choice = (args, address = {}) =>
+        bridge.fetch({
+          source: 'fake_pipeline_fr',
+          address: { city: 'Pipeville', ...address },
+          args,
+        });
+      assert.deepEqual((await choice({})).missing, [
+        {
+          name: 'numero_maison',
+          field: 'number',
+          label: { en: 'House number', fr: 'Numéro', de: 'Hausnummer' },
+        },
+      ]);
+      assert.deepEqual((await choice({ lot: 'A' })).missing, [
+        { name: 'batiment', field: null, label: { en: 'Building' } },
+      ]);
+      assert.equal((await choice({ lot: 'A', batiment: '2' })).ok, true);
+      // Both groups: the source says it.
+      assert.deepEqual(await choice({ lot: 'A', batiment: '2' }, { number: '3' }), {
         ok: false,
         kind: 'bad_args',
-        error: 'provide exactly one of: (numero_maison) or (lot)',
-        argument: 'numero_maison, lot',
+        error: 'provide exactly one of: (numero_maison) or (lot + batiment)',
+        argument: 'numero_maison, lot, batiment',
       });
     } finally {
       cleanup();

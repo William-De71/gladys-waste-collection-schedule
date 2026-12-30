@@ -60,7 +60,10 @@ class Source(BaseSource):
         district("secteur", default="nord"),
         # The concept of a street, but the id of a cascade: not the street.
         street("id_voie", widget="cascading_select", optional=True),
-        alternatives([house_number("numero_maison")], [text_field("lot", "Lot")]),
+        alternatives(
+            [house_number("numero_maison")],
+            [text_field("lot", "Lot"), text_field("batiment", "Building")],
+        ),
     )
 
     def __init__(self, **kwargs):

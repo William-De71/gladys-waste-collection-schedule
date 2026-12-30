@@ -512,11 +512,17 @@ def build_args(params, defaults, address, extra, labels):
                 return code
             given[name] = code["code"]
 
+    chosen = {
+        name
+        for groups in {param.get("groups") or () for param in params}
+        for name in missing_of_groups(groups, given, mapped)
+    }
     missing = [
         {"name": param["name"], "field": param.get("field"),
          "label": labels.get(param["name"])}
         for param in params
-        if param["required"] and not param.get("var_keyword") and param["name"] not in given
+        if (param["required"] and not param.get("var_keyword") and param["name"] not in given)
+        or param["name"] in chosen
     ]
     if missing:
         return fail(
@@ -525,6 +531,23 @@ def build_args(params, defaults, address, extra, labels):
             missing=missing,
         )
     return {"ok": True, "args": given}
+
+
+def missing_of_groups(groups, given, mapped):
+    """What is missing when none of mutually exclusive groups of parameters is
+    complete: the rest of the one the user started, else the one the form can
+    fill. Nothing when several could be meant: the source then lists them."""
+    left = [
+        [name for name in group if given.get(name) in (None, "")] for group in groups
+    ]
+    if not all(left):
+        return []
+    started = [names for group, names in zip(groups, left) if len(names) < len(group)]
+    in_form = [names for names in left if all(name in mapped for name in names)]
+    for candidates in (started, in_form):
+        if len(candidates) == 1:
+            return candidates[0]
+    return []
 
 
 def compose_address(address, fields_used):
@@ -695,9 +718,10 @@ def pipeline_params(source):
     """`(params, labels)` from the PARAMS of a 3.0 source (config_params).
 
     A field must be given when its parameter is required, has no default and
-    is not part of mutually exclusive groups (`alternatives`, which the
-    source checks itself). The labels are those of the standard concepts, in
-    every language of Waste Collection Schedule.
+    is not part of mutually exclusive groups (`alternatives`). Those come as
+    `groups`, the names each one needs (missing_of_groups). The labels are
+    those of the standard concepts, in every language of Waste Collection
+    Schedule.
     """
     terms = term_keys()
     params = []
@@ -708,6 +732,10 @@ def pipeline_params(source):
             for name in member.fields:
                 widgets[name] = member.widget
         labels.update(labels_from(param.labels))
+        groups = tuple(
+            tuple(name for name in group if name not in param.defaults)
+            for group in param.groups
+        )
         for name in param.fields:
             field = PARAM_FIELD.get(name)
             if field is None and widgets.get(name) in TEXT_WIDGETS:
@@ -719,6 +747,7 @@ def pipeline_params(source):
                     and not param.groups
                     and name not in param.defaults,
                     "field": field,
+                    "groups": groups,
                 }
             )
     return params, labels
