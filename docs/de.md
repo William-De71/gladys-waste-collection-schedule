@@ -4,7 +4,7 @@
 
 Diese Integration bringt die Abfuhrtermine Ihrer Adresse in Gladys Assistant: in den Gladys-Kalender, als Erinnerung am Vorabend und in ein Dashboard-Widget mit den nächsten Abholungen.
 
-Die Termine stammen aus [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), der von Home-Assistant-Nutzern bekannten Bibliothek: fast 1.000 Quellen, Gemeinden und Entsorger aus rund dreißig Ländern, Apps (Abfall.IO, Abfall+, MüllMax…) und jeder ICS-Kalenderlink. Die Bibliothek läuft unverändert im Container der Integration.
+Die Termine stammen aus [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), der von Home-Assistant-Nutzern bekannten Bibliothek: über 1.100 Quellen, Gemeinden und Entsorger aus rund dreißig Ländern, Apps (Abfall.IO, Abfall+, MüllMax…) und jeder ICS-Kalenderlink. Die Bibliothek läuft unverändert im Container der Integration.
 
 - **Kalender**: ein Kalender pro Abfuhrplan („Müllabfuhr – Zuhause“) für jeden Benutzer, der die Integration aktiviert, mit einem ganztägigen Termin pro Abholung und Abfallart.
 - **Widget** „Nächste Abholungen“: die nächsten Abholtage, jeweils mit einer Tonne in der passenden Farbe.

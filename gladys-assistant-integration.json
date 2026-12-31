@@ -3,10 +3,10 @@
   "type": "calendar",
   "name": "Waste Collection Schedule",
   "description": {
-    "en": "Waste collection dates from nearly 1,000 sources: calendar, reminders and a widget.",
-    "fr": "Dates de collecte des déchets, près de 1 000 sources : calendrier, rappels, widget.",
-    "de": "Abfuhrtermine aus fast 1.000 Quellen: Kalender, Erinnerungen und ein Widget.",
-    "es": "Fechas de recogida de residuos de casi 1.000 fuentes: calendario, avisos, widget."
+    "en": "Waste collection dates from more than 1,100 sources: calendar, reminders and a widget.",
+    "fr": "Dates de collecte des déchets, plus de 1 100 sources : calendrier, rappels, widget.",
+    "de": "Abfuhrtermine aus über 1.100 Quellen: Kalender, Erinnerungen und ein Widget.",
+    "es": "Fechas de recogida de residuos de más de 1.100 fuentes: calendario, avisos, widget."
   },
   "version": "0.6.0",
   "docker_image": "ghcr.io/william-de71/gladys-waste-collection-schedule:0.6.0",
@@ -38,10 +38,10 @@
         "es": "Encontrar su fuente"
       },
       "description": {
-        "en": "Waste Collection Schedule knows nearly 1,000 sources: towns, waste operators, apps and ICS calendar links. For each schedule, choose the house and the country, and fill in your address: the source is found from the town. Then press \"Test the schedules\" at the bottom of this page. Up to three schedules (for example home and a second home).",
-        "fr": "Waste Collection Schedule connaît près de 1 000 sources : communes, organismes de collecte, applications et liens de calendrier ICS. Pour chaque calendrier, choisissez la maison et le pays, et remplissez votre adresse : la source est trouvée à partir de la commune. Appuyez ensuite sur « Tester les calendriers » en bas de cette page. Jusqu’à trois calendriers (par exemple la maison et une résidence secondaire).",
-        "de": "Waste Collection Schedule kennt fast 1.000 Quellen: Gemeinden, Entsorger, Apps und ICS-Kalenderlinks. Wählen Sie für jeden Abfuhrplan das Haus und das Land und geben Sie Ihre Adresse ein: Die Quelle wird über den Ort gefunden. Drücken Sie dann unten auf dieser Seite „Abfuhrpläne testen“. Bis zu drei Abfuhrpläne (zum Beispiel Wohnung und Ferienhaus).",
-        "es": "Waste Collection Schedule conoce casi 1.000 fuentes: municipios, operadores de residuos, aplicaciones y enlaces de calendario ICS. Para cada calendario, elija la casa y el país, y rellene su dirección: la fuente se encuentra a partir del municipio. Pulse luego «Probar los calendarios» al final de esta página. Hasta tres calendarios (por ejemplo, la casa y una segunda residencia)."
+        "en": "Waste Collection Schedule knows more than 1,100 sources: towns, waste operators, apps and ICS calendar links. For each schedule, choose the house and the country, and fill in your address: the source is found from the town. Then press \"Test the schedules\" at the bottom of this page. Up to three schedules (for example home and a second home).",
+        "fr": "Waste Collection Schedule connaît plus de 1 100 sources : communes, organismes de collecte, applications et liens de calendrier ICS. Pour chaque calendrier, choisissez la maison et le pays, et remplissez votre adresse : la source est trouvée à partir de la commune. Appuyez ensuite sur « Tester les calendriers » en bas de cette page. Jusqu’à trois calendriers (par exemple la maison et une résidence secondaire).",
+        "de": "Waste Collection Schedule kennt über 1.100 Quellen: Gemeinden, Entsorger, Apps und ICS-Kalenderlinks. Wählen Sie für jeden Abfuhrplan das Haus und das Land und geben Sie Ihre Adresse ein: Die Quelle wird über den Ort gefunden. Drücken Sie dann unten auf dieser Seite „Abfuhrpläne testen“. Bis zu drei Abfuhrpläne (zum Beispiel Wohnung und Ferienhaus).",
+        "es": "Waste Collection Schedule conoce más de 1.100 fuentes: municipios, operadores de residuos, aplicaciones y enlaces de calendario ICS. Para cada calendario, elija la casa y el país, y rellene su dirección: la fuente se encuentra a partir del municipio. Pulse luego «Probar los calendarios» al final de esta página. Hasta tres calendarios (por ejemplo, la casa y una segunda residencia)."
       },
       "links": [
         {

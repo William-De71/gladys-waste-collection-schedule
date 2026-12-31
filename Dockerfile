@@ -2,7 +2,7 @@
 # Waste Collection Schedule integration image.
 #
 # A Node.js service (the Gladys side, through the SDK) that runs the Python
-# Waste Collection Schedule library (nearly 1,000 sources) in a short-lived process for
+# Waste Collection Schedule library (more than 1,100 sources) in a short-lived process for
 # each fetch. Debian trixie: Python 3.13 and glibc, for the binary wheels of
 # lxml and curl_cffi on amd64 and arm64.
 #
@@ -57,7 +57,7 @@ RUN node -e "const [a, b, c] = process.versions.node.split('.').map(Number); \
 
 # The version label and the manifest label are added by build.yml.
 LABEL org.opencontainers.image.title="gladys-waste-collection-schedule" \
-      org.opencontainers.image.description="Waste collection dates in Gladys Assistant, from the nearly 1,000 sources of Waste Collection Schedule" \
+      org.opencontainers.image.description="Waste collection dates in Gladys Assistant, from the more than 1,100 sources of Waste Collection Schedule" \
       org.opencontainers.image.source="https://github.com/William-De71/gladys-waste-collection-schedule" \
       org.opencontainers.image.licenses="Apache-2.0"
 

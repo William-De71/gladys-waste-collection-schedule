@@ -92,7 +92,7 @@ jobs:
             type=raw,value=latest,enable=${{ steps.version.outputs.release == 'true' }}
           labels: |
             org.opencontainers.image.title=gladys-waste-collection-schedule
-            org.opencontainers.image.description=Waste collection dates in Gladys Assistant, from the nearly 1,000 sources of Waste Collection Schedule
+            org.opencontainers.image.description=Waste collection dates in Gladys Assistant, from the more than 1,100 sources of Waste Collection Schedule
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
 

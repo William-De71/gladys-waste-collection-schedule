@@ -9,11 +9,11 @@
 
 ![Waste Collection Schedule für Gladys Assistant](cover.jpg)
 
-Die Abfuhrtermine Ihrer Adresse in Gladys Assistant, aus den fast 1.000 Quellen von [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (Gemeinden, Entsorger, Apps und ICS-Kalenderlinks aus rund dreißig Ländern): im Gladys-Kalender, als Erinnerung am Vorabend und in einem Dashboard-Widget.
+Die Abfuhrtermine Ihrer Adresse in Gladys Assistant, aus den über 1.100 Quellen von [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (Gemeinden, Entsorger, Apps und ICS-Kalenderlinks aus rund dreißig Ländern): im Gladys-Kalender, als Erinnerung am Vorabend und in einem Dashboard-Widget.
 
 ## Funktionen
 
-- **Fast 1.000 Quellen**: die Bibliothek Waste Collection Schedule selbst (MIT), im Image enthalten und fest versioniert, wöchentlich per Workflow aktualisiert. Jeder ICS-Kalenderlink funktioniert ebenfalls.
+- **Über 1.100 Quellen**: die Bibliothek Waste Collection Schedule selbst (MIT), im Image enthalten und fest versioniert, wöchentlich per Workflow aktualisiert. Jeder ICS-Kalenderlink funktioniert ebenfalls.
 - **Bis zu drei Abfuhrpläne** (ein Ferienhaus oder eine zweite Quelle für dieselbe Adresse).
 - **Kalender**: ein Kalender pro Abfuhrplan für jeden Benutzer, der die Integration unter **Meine Kalender** aktiviert, mit einem ganztägigen Termin pro Abholung und Abfallart.
 - **Dashboard-Widget** „Nächste Abholungen“, mit einer Tonne in der passenden Farbe für jeden Abholtag.

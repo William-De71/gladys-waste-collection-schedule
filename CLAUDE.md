@@ -11,7 +11,7 @@ container, talking to Gladys through
 [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js).
 The dates come from the Python library
 [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule)
-(MIT, nearly 1,000 sources), pinned in the Dockerfile and run unchanged by
+(MIT, more than 1,100 sources), pinned in the Dockerfile and run unchanged by
 `python/bridge.py`, one short process per request. Cloud only.
 
 A **calendar integration** (`type: "calendar"`, Gladys 5.2.0+): one calendar

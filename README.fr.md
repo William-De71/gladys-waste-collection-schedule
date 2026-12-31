@@ -9,11 +9,11 @@
 
 ![Waste Collection Schedule pour Gladys Assistant](cover.jpg)
 
-Les dates de collecte des déchets de votre adresse dans Gladys Assistant, grâce aux près de 1 000 sources de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (communes, organismes de collecte, applications et liens de calendrier ICS d’une trentaine de pays) : dans le calendrier de Gladys, en rappel la veille au soir et dans un widget de tableau de bord.
+Les dates de collecte des déchets de votre adresse dans Gladys Assistant, grâce aux plus de 1 100 sources de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (communes, organismes de collecte, applications et liens de calendrier ICS d’une trentaine de pays) : dans le calendrier de Gladys, en rappel la veille au soir et dans un widget de tableau de bord.
 
 ## Fonctionnalités
 
-- **Près de 1 000 sources** : la bibliothèque Waste Collection Schedule elle-même (MIT), embarquée et épinglée dans l’image, mise à jour par un workflow hebdomadaire. N’importe quel lien de calendrier ICS fonctionne aussi.
+- **Plus de 1 100 sources** : la bibliothèque Waste Collection Schedule elle-même (MIT), embarquée et épinglée dans l’image, mise à jour par un workflow hebdomadaire. N’importe quel lien de calendrier ICS fonctionne aussi.
 - **Jusqu’à trois calendriers de collecte** (une résidence secondaire, ou une deuxième source pour la même adresse).
 - **Calendrier** : un calendrier par source pour chaque utilisateur qui active l’intégration dans **Mes calendriers**, avec un événement sur la journée par collecte et par type de déchet.
 - **Widget de tableau de bord** « Prochaines collectes », avec un bac de la bonne couleur pour chaque jour de collecte.

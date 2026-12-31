@@ -4,7 +4,7 @@
 
 Esta integración trae a Gladys Assistant las fechas de recogida de residuos de su dirección: en el calendario de Gladys, como aviso la víspera por la tarde y en un widget de panel con las próximas recogidas.
 
-Las fechas proceden de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la biblioteca que conocen los usuarios de Home Assistant: casi 1.000 fuentes, municipios y operadores de residuos de una treintena de países, aplicaciones (Abfall.IO, Recycle!, ReCollect…) y cualquier enlace de calendario ICS. La biblioteca se ejecuta sin cambios dentro del contenedor de la integración.
+Las fechas proceden de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la biblioteca que conocen los usuarios de Home Assistant: más de 1.100 fuentes, municipios y operadores de residuos de una treintena de países, aplicaciones (Abfall.IO, Recycle!, ReCollect…) y cualquier enlace de calendario ICS. La biblioteca se ejecuta sin cambios dentro del contenedor de la integración.
 
 - **Calendario**: un calendario por fuente («Recogida de residuos – Casa») para cada usuario que active la integración, con un evento de día completo por recogida y tipo de residuo.
 - **Widget** «Próximas recogidas»: los próximos días de recogida, cada uno con un contenedor del color adecuado.

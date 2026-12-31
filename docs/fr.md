@@ -4,7 +4,7 @@
 
 Cette intégration amène dans Gladys Assistant les dates de collecte des déchets de votre adresse : dans le calendrier de Gladys, en rappel la veille au soir, et dans un widget de tableau de bord avec les prochaines collectes.
 
-Les dates viennent de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la bibliothèque bien connue des utilisateurs de Home Assistant : près de 1 000 sources, communes et organismes de collecte d’une trentaine de pays, applications (Abfall.IO, Recycle!, ReCollect…) et n’importe quel lien de calendrier ICS. La bibliothèque tourne telle quelle dans le conteneur de l’intégration.
+Les dates viennent de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la bibliothèque bien connue des utilisateurs de Home Assistant : plus de 1 100 sources, communes et organismes de collecte d’une trentaine de pays, applications (Abfall.IO, Recycle!, ReCollect…) et n’importe quel lien de calendrier ICS. La bibliothèque tourne telle quelle dans le conteneur de l’intégration.
 
 - **Calendrier** : un calendrier par source (« Collecte des déchets – Maison ») pour chaque utilisateur qui active l’intégration, avec un événement sur la journée par collecte et par type de déchet.
 - **Widget** « Prochaines collectes » : les prochains jours de collecte, avec un bac de la bonne couleur pour chacun.

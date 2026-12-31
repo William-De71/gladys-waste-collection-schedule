@@ -9,11 +9,11 @@
 
 ![Waste Collection Schedule para Gladys Assistant](cover.jpg)
 
-Las fechas de recogida de residuos de su dirección en Gladys Assistant, gracias a las casi 1.000 fuentes de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (municipios, operadores de residuos, aplicaciones y enlaces de calendario ICS de una treintena de países): en el calendario de Gladys, como aviso la víspera por la tarde y en un widget de panel.
+Las fechas de recogida de residuos de su dirección en Gladys Assistant, gracias a las más de 1.100 fuentes de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (municipios, operadores de residuos, aplicaciones y enlaces de calendario ICS de una treintena de países): en el calendario de Gladys, como aviso la víspera por la tarde y en un widget de panel.
 
 ## Funcionalidades
 
-- **Casi 1.000 fuentes**: la propia biblioteca Waste Collection Schedule (MIT), incluida y con versión fija en la imagen, actualizada por un flujo de trabajo semanal. Cualquier enlace de calendario ICS funciona también.
+- **Más de 1.100 fuentes**: la propia biblioteca Waste Collection Schedule (MIT), incluida y con versión fija en la imagen, actualizada por un flujo de trabajo semanal. Cualquier enlace de calendario ICS funciona también.
 - **Hasta tres calendarios de recogida** (una segunda residencia, o una segunda fuente para la misma dirección).
 - **Calendario**: un calendario por fuente para cada usuario que active la integración en **Mis calendarios**, con un evento de día completo por recogida y tipo de residuo.
 - **Widget de panel** «Próximas recogidas», con un contenedor del color adecuado para cada día de recogida.

@@ -9,11 +9,11 @@
 
 ![Waste Collection Schedule for Gladys Assistant](cover.jpg)
 
-The waste collection dates of your address in Gladys Assistant, from the nearly 1,000 sources of [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (towns, waste operators, apps and ICS calendar links of about thirty countries): in the Gladys calendar, as a reminder the evening before and in a dashboard widget.
+The waste collection dates of your address in Gladys Assistant, from the more than 1,100 sources of [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (towns, waste operators, apps and ICS calendar links of about thirty countries): in the Gladys calendar, as a reminder the evening before and in a dashboard widget.
 
 ## Features
 
-- **Nearly 1,000 sources**: the Waste Collection Schedule library itself (MIT), bundled and pinned in the image, updated by a weekly workflow. Any ICS calendar link works too.
+- **More than 1,100 sources**: the Waste Collection Schedule library itself (MIT), bundled and pinned in the image, updated by a weekly workflow. Any ICS calendar link works too.
 - **Up to three schedules** (a second home, or a second source for the same address).
 - **Calendar**: one calendar per schedule for every user who enables the integration in **My calendars**, with an all-day event per collection and waste type.
 - **Dashboard widget** "Upcoming collections", with a bin of the right color per collection day.

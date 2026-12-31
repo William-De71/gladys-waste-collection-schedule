@@ -4,7 +4,7 @@
 
 This integration brings the waste collection dates of your address into Gladys Assistant: in the Gladys calendar, as a reminder the evening before, and in a dashboard widget with the next collections.
 
-The dates come from [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), the library Home Assistant users know: nearly 1,000 sources, from towns and waste operators of about thirty countries, apps (Abfall.IO, Recycle!, ReCollect…) and any ICS calendar link. The library runs inside the container of the integration, unchanged.
+The dates come from [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), the library Home Assistant users know: more than 1,100 sources, from towns and waste operators of about thirty countries, apps (Abfall.IO, Recycle!, ReCollect…) and any ICS calendar link. The library runs inside the container of the integration, unchanged.
 
 - **Calendar**: one calendar per schedule ("Waste collection – Home") for every user who enables the integration, with an all-day event per collection and waste type.
 - **Widget** "Upcoming collections": the next collection days, a bin of the right color for each.
