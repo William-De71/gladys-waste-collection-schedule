@@ -4,7 +4,7 @@
 
 Cette intégration amène dans Gladys Assistant les dates de collecte des déchets de votre adresse : dans le calendrier de Gladys, en rappel la veille au soir, et dans un widget de tableau de bord avec les prochaines collectes.
 
-Les dates viennent de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la bibliothèque bien connue des utilisateurs de Home Assistant : près de 1 000 sources, communes et organismes de collecte d’une trentaine de pays, applications (Abfall.IO, Recycle!, ReCollect…) et n’importe quel lien de calendrier ICS. La bibliothèque tourne telle quelle dans le conteneur de l’intégration.
+Les dates viennent de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la bibliothèque bien connue des utilisateurs de Home Assistant : plus de 1 100 sources, communes et organismes de collecte d’une trentaine de pays, applications (Abfall.IO, Recycle!, ReCollect…) et n’importe quel lien de calendrier ICS. La bibliothèque tourne telle quelle dans le conteneur de l’intégration.
 
 - **Calendrier** : un calendrier par source (« Collecte des déchets – Maison ») pour chaque utilisateur qui active l’intégration, avec un événement sur la journée par collecte et par type de déchet.
 - **Widget** « Prochaines collectes » : les prochains jours de collecte, avec un bac de la bonne couleur pour chacun.
@@ -50,16 +50,18 @@ Certaines communes sont desservies par un organisme dont le nom diffère de la c
 
 ### Types de déchets, rappels et mises à jour
 
-| Champ                                | Par défaut | Rôle                                                                                                                                                                      |
-| ------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Renommer                             | vide       | paires `Original=Nouveau` séparées par des points-virgules : `Tri sélectif=Bac jaune`                                                                                     |
-| Masquer                              | vide       | types à ignorer, séparés par des points-virgules : `Sapins de Noël; Encombrants`                                                                                          |
-| Rappel de la veille                  | 19 h       | heure des déclencheurs « Collecte des déchets demain », ou Désactivé                                                                                                      |
-| Rappel du matin                      | 6 h        | heure du déclencheur « Collecte des déchets aujourd’hui », ou Désactivé                                                                                                   |
-| Mettre à jour les dates toutes les   | 12 heures  | fréquence d’interrogation des sources (6, 12 ou 24 heures, 2 jours ou 1 semaine) ; chaque jour si un type de déchet n’a pas de date connue après la prochaine mise à jour |
-| Langue des textes envoyés aux scènes | Anglais    | noms de calendrier par défaut et messages d’erreur dans les variables de scène                                                                                            |
+| Champ                                                        | Par défaut  | Rôle                                                                                                                                                                      |
+| ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Renommer                                                     | vide        | paires `Original=Nouveau` séparées par des points-virgules : `Tri sélectif=Bac jaune`                                                                                     |
+| Masquer                                                      | vide        | types à ignorer, séparés par des points-virgules : `Sapins de Noël; Encombrants`                                                                                          |
+| Rappel de la veille                                          | 19 h        | heure des déclencheurs « Collecte des déchets demain », ou Désactivé                                                                                                      |
+| Rappel du matin                                              | 6 h         | heure du déclencheur « Collecte des déchets aujourd’hui », ou Désactivé                                                                                                   |
+| Mettre à jour les dates toutes les                           | 12 heures   | fréquence d’interrogation des sources (6, 12 ou 24 heures, 2 jours ou 1 semaine) ; chaque jour si un type de déchet n’a pas de date connue après la prochaine mise à jour |
+| Langue des textes envoyés aux scènes et des types de déchets | Automatique | noms de calendrier par défaut, messages d’erreur dans les variables de scène ; à partir de Waste Collection Schedule 3.0, aussi les types de déchets standard             |
 
-Renommer et masquer s’appliquent à tous les calendriers. Les noms des calendriers suivent la langue de chaque utilisateur.
+Renommer et masquer s’appliquent à tous les calendriers. À partir de Waste Collection Schedule 3.0, les sources nomment les types de déchets standard dans cette langue, et un renommage ou un type masqué les reconnaît dans chacune des quatre langues. **Automatique** prend la langue du premier utilisateur qui active le calendrier dans **Mes calendriers**, puis n’en change plus (anglais en attendant). Les noms des calendriers suivent la langue de chaque utilisateur.
+
+Un calendrier configuré avant Waste Collection Schedule 3.0 garde ses anciens noms de types (« Emballages » et non « Recyclage ») : vos scènes, renommages et types masqués continuent de fonctionner. Un type dont l’ancien nom n’est pas retrouvé avec certitude prend le nouveau nom.
 
 ## Utilisation
 
@@ -101,7 +103,7 @@ Chaque déclencheur peut être filtré sur un calendrier. Un rappel n’est envo
 - **Plusieurs sources correspondent** : recopiez la bonne, parmi la liste du message, dans **Source**.
 - **Il manque une valeur** : le message de **Tester les calendriers** nomme le champ à remplir ; un paramètre sans champ va dans **Paramètres avancés** sous la forme `clé=valeur`. Quand la source les connaît, le message propose les bonnes valeurs (noms de rues, communes).
 - **Code INSEE** : commune introuvable, ou plusieurs communes du même nom : ajoutez le code postal.
-- **La source a échoué** ou **a mis trop de temps** : le site de la source est en panne ou a changé, ou il ne trouve plus votre adresse. L’intégration réessaie après 15 minutes, puis de moins en moins souvent, et garde entre-temps les dernières dates connues. Si cela dure, vérifiez si la source fonctionne dans Home Assistant : sinon, signalez-le à [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues), la correction arrivera avec une mise à jour de l’intégration.
+- **La source a échoué** ou **a mis trop de temps** : le site de la source est en panne ou a changé, ou il ne trouve plus votre adresse. L’intégration réessaie après 15 minutes, puis de moins en moins souvent, et tout de suite après sa propre mise à jour ; elle garde entre-temps les dernières dates connues. Si cela dure, vérifiez si la source fonctionne dans Home Assistant : sinon, signalez-le à [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues), la correction arrivera avec une mise à jour de l’intégration.
 - **Dates fausses ou manquantes** : les dates sont celles de la source. Comparez avec le site de votre organisme de collecte, et signalez un écart en amont.
 - **Pas de calendrier après l’activation** : les calendriers sont envoyés après la première mise à jour réussie des sources ; vérifiez que **Synchroniser ce calendrier** est activé.
 - **Pas de rappel** : vérifiez les heures de rappel dans la configuration, et que la scène filtre sur le bon calendrier.

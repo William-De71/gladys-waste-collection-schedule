@@ -9,11 +9,11 @@
 
 ![Waste Collection Schedule für Gladys Assistant](cover.jpg)
 
-Die Abfuhrtermine Ihrer Adresse in Gladys Assistant, aus den fast 1.000 Quellen von [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (Gemeinden, Entsorger, Apps und ICS-Kalenderlinks aus rund dreißig Ländern): im Gladys-Kalender, als Erinnerung am Vorabend und in einem Dashboard-Widget.
+Die Abfuhrtermine Ihrer Adresse in Gladys Assistant, aus den über 1.100 Quellen von [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule) (Gemeinden, Entsorger, Apps und ICS-Kalenderlinks aus rund dreißig Ländern): im Gladys-Kalender, als Erinnerung am Vorabend und in einem Dashboard-Widget.
 
 ## Funktionen
 
-- **Fast 1.000 Quellen**: die Bibliothek Waste Collection Schedule selbst (MIT), im Image enthalten und fest versioniert, wöchentlich per Workflow aktualisiert. Jeder ICS-Kalenderlink funktioniert ebenfalls.
+- **Über 1.100 Quellen**: die Bibliothek Waste Collection Schedule selbst (MIT), im Image enthalten und fest versioniert, wöchentlich per Workflow aktualisiert. Jeder ICS-Kalenderlink funktioniert ebenfalls.
 - **Bis zu drei Abfuhrpläne** (ein Ferienhaus oder eine zweite Quelle für dieselbe Adresse).
 - **Kalender**: ein Kalender pro Abfuhrplan für jeden Benutzer, der die Integration unter **Meine Kalender** aktiviert, mit einem ganztägigen Termin pro Abholung und Abfallart.
 - **Dashboard-Widget** „Nächste Abholungen“, mit einer Tonne in der passenden Farbe für jeden Abholtag.
@@ -45,7 +45,7 @@ flowchart LR
   P -- HTTPS --> Sources
 ```
 
-Ein Takt im Minutenabstand fragt die fälligen Abfuhrpläne ab (je ein kurzer Python-Prozess, einer nach dem anderen), überträgt die Kalender jedes Benutzers, der die Integration aktiviert hat, aktualisiert das Widget um Mitternacht und löst die Erinnerungen aus. Für jeden Abfuhrplan findet `python/bridge.py` zuerst die Quelle: einen Modulnamen unverändert, sonst die Einträge der Bibliothek im gewählten Land, zuerst den exakten Titel, dann die Titel, die damit beginnen, dann die, die alle Wörter enthalten (gesucht mit Quelle, sonst mit Ort); ein Gleichstand zwischen verschiedenen Quellen ist ein Fehler „ambiguous“, der sie auflistet, nie eine Vermutung. Dann gibt es die Adressfelder an die gleichbedeutenden Parameter der Quelle weiter (`FIELD_PARAMS`, exakte Namen), die erweiterten Parameter zuletzt. Eine französische Quelle, die einen INSEE-Code verlangt, erhält ihn von geo.api.gouv.fr anhand von Ort und Postleitzahl.
+Ein Takt im Minutenabstand fragt die fälligen Abfuhrpläne ab (je ein kurzer Python-Prozess, einer nach dem anderen), überträgt die Kalender jedes Benutzers, der die Integration aktiviert hat, aktualisiert das Widget um Mitternacht und löst die Erinnerungen aus. Für jeden Abfuhrplan findet `python/bridge.py` zuerst die Quelle: einen Modulnamen unverändert, sonst die Einträge der Bibliothek im gewählten Land, zuerst den exakten Titel, dann die Titel, die damit beginnen, dann die, die alle Wörter enthalten (gesucht mit Quelle, sonst mit Ort); ein Gleichstand zwischen verschiedenen Quellen ist ein Fehler „ambiguous“, der sie auflistet, nie eine Vermutung. Dann gibt es die Adressfelder an die gleichbedeutenden Parameter der Quelle weiter (`FIELD_PARAMS`, exakte Namen, oder bei einer Quelle von Waste Collection Schedule 3.0 der Standardbegriff, den sie für einen Freitext-Parameter angibt), die erweiterten Parameter zuletzt. Eine französische Quelle, die einen INSEE-Code verlangt, erhält ihn von geo.api.gouv.fr anhand von Ort und Postleitzahl. Eine Datei, die eine Quelle von Waste Collection Schedule 3.0 mit einer Version ihres Servers herunterlädt (ein PDF, eine ICS-Datei), bleibt in `/data/cache`: Die nächste Aktualisierung fragt den Server nur, ob sie sich geändert hat.
 
 ```mermaid
 sequenceDiagram
@@ -118,23 +118,23 @@ Eine Erinnerung kommt einmal pro Abholung, auch nach einem Neustart, bis zu 3 St
 
 ## Konfiguration
 
-| Feld                        | Typ    | Standard | Bedeutung                                                                                                                                                 |
-| --------------------------- | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `house_1` … `house_3`       | select |          | Haus von Gladys (`source: "houses"`): gibt Kalender und Widget seinen Namen; zwei Abfuhrpläne eines Hauses tragen die Quelle in Klammern                  |
-| `country_1` … `country_3`   | select |          | Land der Bibliothek, in dem die Quelle gesucht wird                                                                                                       |
-| `city_1` … `city_3`         | string |          | Ort: findet die Quelle, wenn Quelle leer ist, und füllt ihren Ortsparameter                                                                               |
-| `postcode_1` … `postcode_3` | string |          | Postleitzahl                                                                                                                                              |
-| `street_1` … `street_3`     | string |          | Straße                                                                                                                                                    |
-| `number_1` … `number_3`     | string |          | Hausnummer                                                                                                                                                |
-| `source_1` … `source_3`     | string |          | Quelle (optional): Titel einer Quelle oder Modulname, z. B. `AWM München`; leer, über den Ort gefunden                                                    |
-| `url_1` … `url_3`           | string |          | ICS-Link (optional): allein die Quelle `ics`                                                                                                              |
-| `args_1` … `args_3`         | string |          | Erweiterte Parameter: `schlüssel=wert; schlüssel=wert`; sie haben Vorrang vor den Feldern oben                                                            |
-| `rename`                    | string |          | `Original=Neu; …`                                                                                                                                         |
-| `hide`                      | string |          | `Art; Art`                                                                                                                                                |
-| `reminder_time`             | select | `19:00`  | Erinnerung am Abend, 16:00 bis 22:00 oder `off`                                                                                                           |
-| `morning_time`              | select | `06:00`  | Erinnerung am Morgen, 05:00 bis 10:00 oder `off`                                                                                                          |
-| `refresh_hours`             | select | `12`     | Aktualisierung alle 6, 12 oder 24 Stunden, 2 Tage oder 1 Woche; täglich, wenn eine Abfallart nach der nächsten Aktualisierung keinen bekannten Termin hat |
-| `language`                  | select | `en`     | Sprache der an Szenen gesendeten Texte (Standardnamen, Fehler)                                                                                            |
+| Feld                        | Typ    | Standard | Bedeutung                                                                                                                                                                                           |
+| --------------------------- | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `house_1` … `house_3`       | select |          | Haus von Gladys (`source: "houses"`): gibt Kalender und Widget seinen Namen; zwei Abfuhrpläne eines Hauses tragen die Quelle in Klammern                                                            |
+| `country_1` … `country_3`   | select |          | Land der Bibliothek, in dem die Quelle gesucht wird                                                                                                                                                 |
+| `city_1` … `city_3`         | string |          | Ort: findet die Quelle, wenn Quelle leer ist, und füllt ihren Ortsparameter                                                                                                                         |
+| `postcode_1` … `postcode_3` | string |          | Postleitzahl                                                                                                                                                                                        |
+| `street_1` … `street_3`     | string |          | Straße                                                                                                                                                                                              |
+| `number_1` … `number_3`     | string |          | Hausnummer                                                                                                                                                                                          |
+| `source_1` … `source_3`     | string |          | Quelle (optional): Titel einer Quelle oder Modulname, z. B. `AWM München`; leer, über den Ort gefunden                                                                                              |
+| `url_1` … `url_3`           | string |          | ICS-Link (optional): allein die Quelle `ics`                                                                                                                                                        |
+| `args_1` … `args_3`         | string |          | Erweiterte Parameter: `schlüssel=wert; schlüssel=wert`; sie haben Vorrang vor den Feldern oben                                                                                                      |
+| `rename`                    | string |          | `Original=Neu; …`                                                                                                                                                                                   |
+| `hide`                      | string |          | `Art; Art`                                                                                                                                                                                          |
+| `reminder_time`             | select | `19:00`  | Erinnerung am Abend, 16:00 bis 22:00 oder `off`                                                                                                                                                     |
+| `morning_time`              | select | `06:00`  | Erinnerung am Morgen, 05:00 bis 10:00 oder `off`                                                                                                                                                    |
+| `refresh_hours`             | select | `12`     | Aktualisierung alle 6, 12 oder 24 Stunden, 2 Tage oder 1 Woche; täglich, wenn eine Abfallart nach der nächsten Aktualisierung keinen bekannten Termin hat                                           |
+| `language`                  | select | `auto`   | Sprache (`auto`: die des ersten Benutzers des Kalenders, danach beibehalten) der an Szenen gesendeten Texte (Standardnamen, Fehler) und, ab Waste Collection Schedule 3.0, der Standard-Abfallarten |
 
 `name_1` … `name_3` sind zugunsten des Hauses aus dem Formular verschwunden; eine ältere Konfiguration benennt ihre Abfuhrpläne weiterhin damit.
 

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,12 +20,13 @@ const skip = python ? false : 'python3 is not installed';
 
 /**
  * @description A bridge on the fixture library, with a temporary data folder.
- * @returns {{ bridge: object, cleanup: Function }} The bridge.
+ * @returns {{ bridge: object, dataDir: string, cleanup: Function }} The bridge.
  */
 function fixtureBridge() {
   const dataDir = mkdtempSync(join(tmpdir(), 'wcs-bridge-'));
   return {
     bridge: createBridge({ python: python ?? 'python3', libDir, dataDir }),
+    dataDir,
     cleanup: () => rmSync(dataDir, { recursive: true, force: true }),
   };
 }
@@ -36,11 +37,17 @@ test(
   async () => {
     const { bridge, cleanup } = fixtureBridge();
     try {
-      const answer = await bridge.fetch({ source: 'fake_town', args: { city: 'Springfield' } });
+      // An older source has no display language: the one asked changes nothing.
+      const answer = await bridge.fetch({
+        source: 'fake_town',
+        args: { city: 'Springfield' },
+        language: 'fr',
+      });
       assert.deepEqual(answer, {
         ok: true,
         title: 'Fake Town',
         module: 'fake_town',
+        standard_types: true,
         collections: [
           { date: '2026-10-16', type: 'Recycling', icon: 'mdi:recycle' },
           { date: '2026-10-19', type: 'Residual', icon: null },
@@ -135,6 +142,61 @@ test(
     }
   },
 );
+
+test('fetch: what a tie lists is found again when copied into Source', { skip }, async () => {
+  const { bridge, cleanup } = fixtureBridge();
+  const fetch = (source, country) => bridge.fetch({ source, country, args: { insee_code: '1' } });
+  try {
+    // One title for several sources: the module, and the defaults that differ.
+    const tie = await fetch('twin', 'Neverland');
+    assert.equal(tie.kind, 'ambiguous');
+    assert.deepEqual(tie.suggestions, [
+      'Twin Pines (fake_metropole_fr)',
+      'Twin Pines (fake_town, city=Shelbyville)',
+      'Twin Pines (fake_town, city=Springfield)',
+    ]);
+    assert.deepEqual((await fetch(tie.suggestions[0], 'Neverland')).missing, [
+      { name: 'street', field: 'street', label: { en: 'Street', fr: 'Rue' } },
+    ]);
+    for (const country of ['Neverland', undefined]) {
+      const [, copied] = (await fetch('Twin Pines', country)).suggestions;
+      const answer = await bridge.fetch({ source: copied, country });
+      assert.equal(answer.ok, true, `${copied}: ${JSON.stringify(answer)}`);
+      assert.equal(answer.title, 'Twin Pines');
+    }
+    // Several countries: the country, accepted too.
+    const [france] = (await bridge.fetch({ source: 'Fakeville' })).suggestions;
+    assert.equal(france, 'Fakeville (France)');
+    assert.equal((await fetch(france)).missing[0].name, 'street');
+    assert.equal((await fetch('Twin Pines (nope)', 'Neverland')).kind, 'no_source');
+  } finally {
+    cleanup();
+  }
+});
+
+test('a town that lost its own title in 3.0 still finds its source', { skip }, async () => {
+  const { bridge, cleanup } = fixtureBridge();
+  try {
+    for (const city of ['Mérignac', 'merignac']) {
+      const answer = await bridge.fetch({
+        country: 'France',
+        address: { city, street: 'Rue Haute', number: '3' },
+      });
+      assert.equal(answer.title, 'Mérignac');
+      assert.equal(answer.collections[0].type, '3 Rue Haute;Mérignac');
+    }
+    const found = await bridge.search('merignac');
+    assert.deepEqual(
+      found.results.map(({ title, module }) => [title, module]),
+      [['Mérignac', 'opendata_bordeauxmetropole_fr']],
+    );
+    // The title of the library is still there.
+    const metropole = await bridge.search('Bordeaux Métropole');
+    assert.equal(metropole.results[0].title, 'Bordeaux Métropole');
+  } finally {
+    cleanup();
+  }
+});
 
 test(
   'fetch: the address goes to the parameters of the source, the advanced ones win',
@@ -238,11 +300,222 @@ test('search: by title, accents ignored, parameters read from the source', { ski
     );
     assert.equal((await bridge.search('NÉVERLAND shelby')).total, 1);
     assert.equal((await bridge.search('x')).kind, 'request');
-    assert.deepEqual(await bridge.version(), { ok: true, version: '9.9.9', sources: 4 });
+    assert.deepEqual(await bridge.version(), { ok: true, version: '9.9.9', sources: 7 });
   } finally {
     cleanup();
   }
 });
+
+test(
+  'a Waste Collection Schedule 3.0 source: parameters from PARAMS, types in the language',
+  { skip },
+  async () => {
+    const { bridge, cleanup } = fixtureBridge();
+    const fetch = (address, language) =>
+      bridge.fetch({ source: 'fake_pipeline_fr', address, language });
+    try {
+      // By name, else by concept for free text only; the labels of the concepts.
+      const [pipeline] = (await bridge.search('pipeville')).results;
+      assert.deepEqual(
+        pipeline.params.map((param) => [
+          param.name,
+          param.required,
+          param.field,
+          param.label?.fr ?? null,
+        ]),
+        [
+          ['commune_name', true, 'city', 'Commune'],
+          ['rue', false, 'street', 'Rue'],
+          ['secteur', false, null, 'Quartier'],
+          ['id_voie', false, null, 'Rue'],
+          ['numero_maison', false, 'number', 'Numéro'],
+          ['lot', false, null, null],
+          ['batiment', false, null, null],
+        ],
+      );
+      // Found from the town, the address on its parameters, the types in French.
+      assert.deepEqual(
+        await bridge.fetch({
+          country: 'France',
+          address: { city: 'Pipeville', street: 'Rue Haute', number: '3' },
+          language: 'fr',
+        }),
+        {
+          ok: true,
+          title: 'Pipeville',
+          module: 'fake_pipeline_fr',
+          // A standard type comes with its id and its names in every language;
+          // a label the library does not know, or a name the source gave, alone.
+          // `label` is what the provider calls it, when the source tells.
+          collections: [
+            {
+              date: '2026-10-16',
+              type: 'Ordures ménagères',
+              icon: 'mdi:trash-can',
+              type_id: 'general_waste',
+            },
+            {
+              date: '2026-10-17',
+              type: 'Recyclage',
+              icon: 'mdi:recycle',
+              type_id: 'recyclables',
+              label: 'Emballages',
+            },
+            {
+              date: '2026-10-18',
+              type: 'commune_name=Pipeville;numero_maison=3;rue=Rue Haute;secteur=nord',
+              icon: null,
+            },
+            { date: '2026-10-19', type: 'Bac gris', icon: null },
+          ],
+          standard_types: true,
+          type_names: {
+            general_waste: ['General Waste', 'Ordures ménagères', 'Restmüll'],
+            recyclables: ['Recycling', 'Recyclage', 'Wertstoffe'],
+          },
+        },
+      );
+      // By its module: the title of the class. English without a valid language.
+      const english = await fetch({ city: 'Pipeville', number: '3' }, '../x');
+      assert.equal(english.title, 'Fake Pipeline');
+      assert.deepEqual(
+        english.collections.slice(0, 2).map((collection) => collection.type),
+        ['General Waste', 'Recycling'],
+      );
+      // What is missing, a wrong value on its form field.
+      assert.deepEqual((await fetch({ number: '3' })).missing, [
+        {
+          name: 'commune_name',
+          field: 'city',
+          label: { en: 'Municipality', fr: 'Commune', de: 'Gemeinde' },
+        },
+      ]);
+      const unknown = await fetch({ city: 'Nope', number: '3' });
+      assert.equal(unknown.kind, 'bad_args');
+      assert.equal(unknown.field, 'city');
+      assert.deepEqual(unknown.suggestions, ['Pipeville']);
+      assert.deepEqual(
+        (await fetch({})).missing.map((param) => param.name),
+        ['commune_name', 'numero_maison'],
+      );
+      // Exclusive groups: the one the form can fill, else the one started.
+      const choice = (args, address = {}) =>
+        bridge.fetch({
+          source: 'fake_pipeline_fr',
+          address: { city: 'Pipeville', ...address },
+          args,
+        });
+      assert.deepEqual((await choice({})).missing, [
+        {
+          name: 'numero_maison',
+          field: 'number',
+          label: { en: 'House number', fr: 'Numéro', de: 'Hausnummer' },
+        },
+      ]);
+      assert.deepEqual((await choice({ lot: 'A' })).missing, [
+        { name: 'batiment', field: null, label: { en: 'Building' } },
+      ]);
+      assert.equal((await choice({ lot: 'A', batiment: '2' })).ok, true);
+      // Both groups: the source says it.
+      assert.deepEqual(await choice({ lot: 'A', batiment: '2' }, { number: '3' }), {
+        ok: false,
+        kind: 'bad_args',
+        error: 'provide exactly one of: (numero_maison) or (lot + batiment)',
+        argument: 'numero_maison, lot, batiment',
+      });
+    } finally {
+      cleanup();
+    }
+  },
+);
+
+test(
+  'a 3.0 source: a file with a version is downloaded again only when it changed',
+  { skip },
+  async () => {
+    let version = 1;
+    const seen = [];
+    const server = createServer((request, response) => {
+      seen.push(request.headers['if-none-match'] ?? null);
+      if (request.url === '/page') {
+        // A page the server forbids to store, though it has a version.
+        response.setHeader('cache-control', 'no-store');
+        response.setHeader('etag', '"page"');
+        response.end('2026-10-16 Paper\n');
+        return;
+      }
+      const etag = `"v${version}"`;
+      if (request.headers['if-none-match'] === etag) {
+        response.statusCode = 304;
+        response.end();
+        return;
+      }
+      response.setHeader('etag', etag);
+      response.setHeader('content-type', 'text/plain; charset=utf-8');
+      response.end(`2026-10-16 Recycling v${version}\n`);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const { bridge, dataDir, cleanup } = fixtureBridge();
+    const types = async (path) => {
+      const answer = await bridge.fetch({ source: 'fake_download', args: { url: base + path } });
+      assert.equal(answer.ok, true, JSON.stringify(answer));
+      return answer.collections.map((collection) => collection.type);
+    };
+    const cache = `${dataDir}/cache`;
+    const stored = (extension) =>
+      readdirSync(cache)
+        .filter((name) => name.endsWith(extension))
+        .map((name) => `${cache}/${name}`);
+    try {
+      // Downloaded, then only asked whether it changed: the stored copy.
+      assert.deepEqual(await types('/calendar'), ['Recycling v1']);
+      assert.deepEqual(await types('/calendar'), ['Recycling v1']);
+      assert.deepEqual(seen, [null, '"v1"']);
+      // Changed on the server: downloaded and stored again.
+      version = 2;
+      assert.deepEqual(await types('/calendar'), ['Recycling v2']);
+      assert.deepEqual(await types('/calendar'), ['Recycling v2']);
+      assert.deepEqual(seen.slice(2), ['"v1"', '"v2"']);
+      // The stored copy lost: downloaded in full after the 304.
+      for (const path of stored('.body')) {
+        rmSync(path);
+      }
+      assert.deepEqual(await types('/calendar'), ['Recycling v2']);
+      assert.deepEqual(seen.slice(4), ['"v2"', null]);
+      // Stored over a week ago: downloaded in full, should a server be wrong.
+      for (const path of stored('.json')) {
+        const meta = JSON.parse(readFileSync(path, 'utf8'));
+        writeFileSync(path, JSON.stringify({ ...meta, stored: meta.stored - 8 * 86400 }));
+      }
+      assert.deepEqual(await types('/calendar'), ['Recycling v2']);
+      assert.deepEqual(seen.slice(6), [null]);
+      // Never stored when the server says so.
+      await types('/page');
+      await types('/page');
+      assert.deepEqual(seen.slice(7), [null, null]);
+      assert.equal(stored('.json').length, 1);
+      // What a killed process left (a temporary file, a body without its
+      // description) and a file unused for a month: swept at the next fetch.
+      writeFileSync(`${cache}/orphan.body`, 'x');
+      writeFileSync(`${cache}/orphan.json.tmp`, 'x');
+      writeFileSync(`${cache}/old.body`, 'x');
+      writeFileSync(`${cache}/old.json`, '{}');
+      const monthAgo = new Date(Date.now() - 31 * 86400 * 1000);
+      utimesSync(`${cache}/old.json`, monthAgo, monthAgo);
+      await types('/page');
+      assert.deepEqual(
+        readdirSync(cache)
+          .map((name) => name.replace(/^[0-9a-f]{64}/, 'key'))
+          .sort(),
+        ['key.body', 'key.json'],
+      );
+    } finally {
+      cleanup();
+      server.close();
+    }
+  },
+);
 
 /**
  * @description A fake child process for the Node side of the bridge.
@@ -296,6 +569,7 @@ test('the engine gets a minimal environment, never the Gladys token', async () =
     assert.equal(env.GLADYS_INTEGRATION_TOKEN, undefined);
     assert.equal(env.TMPDIR, `${dataDir}/tmp`);
     assert.equal(env.WCS_LIB_DIR, '/lib');
+    assert.equal(env.WCS_CACHE_DIR, `${dataDir}/cache`);
   } finally {
     delete process.env.GLADYS_INTEGRATION_TOKEN;
     rmSync(dataDir, { recursive: true, force: true });

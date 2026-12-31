@@ -4,7 +4,7 @@
 
 This integration brings the waste collection dates of your address into Gladys Assistant: in the Gladys calendar, as a reminder the evening before, and in a dashboard widget with the next collections.
 
-The dates come from [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), the library Home Assistant users know: nearly 1,000 sources, from towns and waste operators of about thirty countries, apps (Abfall.IO, Recycle!, ReCollect…) and any ICS calendar link. The library runs inside the container of the integration, unchanged.
+The dates come from [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), the library Home Assistant users know: more than 1,100 sources, from towns and waste operators of about thirty countries, apps (Abfall.IO, Recycle!, ReCollect…) and any ICS calendar link. The library runs inside the container of the integration, unchanged.
 
 - **Calendar**: one calendar per schedule ("Waste collection – Home") for every user who enables the integration, with an all-day event per collection and waste type.
 - **Widget** "Upcoming collections": the next collection days, a bin of the right color for each.
@@ -50,16 +50,18 @@ Some towns are served by an operator whose name differs from the town (a village
 
 ### Waste types, reminders and updates
 
-| Field                                | Default  | Use                                                                                                                                        |
-| ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rename                               | empty    | `Original=New` pairs separated by semicolons: `Tri sélectif=Yellow bin`                                                                    |
-| Hide                                 | empty    | types to ignore, separated by semicolons: `Christmas trees; Bulky waste`                                                                   |
-| Evening reminder                     | 19:00    | time of the "Waste collection tomorrow" triggers, or Off                                                                                   |
-| Morning reminder                     | 06:00    | time of the "Waste collection today" trigger, or Off                                                                                       |
-| Update the dates every               | 12 hours | how often the sources are asked (6, 12 or 24 hours, 2 days or 1 week); every day when a waste type has no known date after the next update |
-| Language of the texts sent to scenes | English  | default schedule names and error messages in the scene variables                                                                           |
+| Field                                                       | Default   | Use                                                                                                                                        |
+| ----------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rename                                                      | empty     | `Original=New` pairs separated by semicolons: `Tri sélectif=Yellow bin`                                                                    |
+| Hide                                                        | empty     | types to ignore, separated by semicolons: `Christmas trees; Bulky waste`                                                                   |
+| Evening reminder                                            | 19:00     | time of the "Waste collection tomorrow" triggers, or Off                                                                                   |
+| Morning reminder                                            | 06:00     | time of the "Waste collection today" trigger, or Off                                                                                       |
+| Update the dates every                                      | 12 hours  | how often the sources are asked (6, 12 or 24 hours, 2 days or 1 week); every day when a waste type has no known date after the next update |
+| Language of the texts sent to scenes and of the waste types | Automatic | default schedule names, error messages in the scene variables; from Waste Collection Schedule 3.0, the standard waste types too            |
 
-Rename and hide apply to every schedule. The calendar names use the language of each user.
+Rename and hide apply to every schedule. From Waste Collection Schedule 3.0, the sources name the standard waste types in this language, and a rename or a hidden type matches them in any of the four languages. **Automatic** takes the language of the first user who enables the calendar in **My calendars**, then no longer changes (English until then). The calendar names use the language of each user.
+
+A schedule set up before Waste Collection Schedule 3.0 keeps its former type names ("Domestic refuse", not "General Waste"): your scenes, renames and hidden types keep working. A type whose former name is not found with certainty takes the new name.
 
 ## Usage
 
@@ -101,7 +103,7 @@ Each trigger can be filtered on a schedule. A reminder is sent once, even if Gla
 - **Several sources match**: copy the right one, from the list in the message, into **Source**.
 - **A value is missing**: the message of **Test the schedules** names the field to fill in; a parameter without a field goes in **Advanced parameters** as `key=value`. When the source knows them, the message suggests the right values (street names, towns).
 - **INSEE code**: a town not found, or several towns with the same name: add the postcode.
-- **The source failed** or **took too long**: the web site of the source is down or changed, or it no longer finds your address. The integration retries after 15 minutes, then less and less often, and keeps the last known dates meanwhile. If it lasts, check whether the source works in Home Assistant: if not, report it to [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues), the fix will come with an update of the integration.
+- **The source failed** or **took too long**: the web site of the source is down or changed, or it no longer finds your address. The integration retries after 15 minutes, then less and less often, and right after its own update; it keeps the last known dates meanwhile. If it lasts, check whether the source works in Home Assistant: if not, report it to [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues), the fix will come with an update of the integration.
 - **Wrong or missing dates**: the dates are those of the source. Compare with the web site of your operator, and report a difference upstream.
 - **No calendar after enabling**: the calendars are pushed after the first successful update of the sources; check that **Synchronize this calendar** is on.
 - **No reminder**: check the reminder times in the configuration, and that the scene uses the right schedule filter.

@@ -4,7 +4,7 @@
 
 Esta integración trae a Gladys Assistant las fechas de recogida de residuos de su dirección: en el calendario de Gladys, como aviso la víspera por la tarde y en un widget de panel con las próximas recogidas.
 
-Las fechas proceden de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la biblioteca que conocen los usuarios de Home Assistant: casi 1.000 fuentes, municipios y operadores de residuos de una treintena de países, aplicaciones (Abfall.IO, Recycle!, ReCollect…) y cualquier enlace de calendario ICS. La biblioteca se ejecuta sin cambios dentro del contenedor de la integración.
+Las fechas proceden de [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), la biblioteca que conocen los usuarios de Home Assistant: más de 1.100 fuentes, municipios y operadores de residuos de una treintena de países, aplicaciones (Abfall.IO, Recycle!, ReCollect…) y cualquier enlace de calendario ICS. La biblioteca se ejecuta sin cambios dentro del contenedor de la integración.
 
 - **Calendario**: un calendario por fuente («Recogida de residuos – Casa») para cada usuario que active la integración, con un evento de día completo por recogida y tipo de residuo.
 - **Widget** «Próximas recogidas»: los próximos días de recogida, cada uno con un contenedor del color adecuado.
@@ -50,16 +50,18 @@ Algunos municipios los atiende un operador con otro nombre (un pueblo de un áre
 
 ### Tipos de residuos, avisos y actualizaciones
 
-| Campo                                       | Por defecto | Uso                                                                                                                                                                     |
-| ------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Renombrar                                   | vacío       | pares `Original=Nuevo` separados por punto y coma: `Envases=Contenedor amarillo`                                                                                        |
-| Ocultar                                     | vacío       | tipos que se ignoran, separados por punto y coma: `Árboles de Navidad; Voluminosos`                                                                                     |
-| Aviso de la víspera                         | 19:00       | hora de los disparadores «Recogida de residuos mañana», o Desactivado                                                                                                   |
-| Aviso de la mañana                          | 06:00       | hora del disparador «Recogida de residuos hoy», o Desactivado                                                                                                           |
-| Actualizar las fechas cada                  | 12 horas    | frecuencia de consulta de las fuentes (6, 12 o 24 horas, 2 días o 1 semana); cada día si un tipo de residuo no tiene fecha conocida después de la próxima actualización |
-| Idioma de los textos enviados a las escenas | Inglés      | nombres de calendario por defecto y mensajes de error en las variables de escena                                                                                        |
+| Campo                                                                  | Por defecto | Uso                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Renombrar                                                              | vacío       | pares `Original=Nuevo` separados por punto y coma: `Envases=Contenedor amarillo`                                                                                        |
+| Ocultar                                                                | vacío       | tipos que se ignoran, separados por punto y coma: `Árboles de Navidad; Voluminosos`                                                                                     |
+| Aviso de la víspera                                                    | 19:00       | hora de los disparadores «Recogida de residuos mañana», o Desactivado                                                                                                   |
+| Aviso de la mañana                                                     | 06:00       | hora del disparador «Recogida de residuos hoy», o Desactivado                                                                                                           |
+| Actualizar las fechas cada                                             | 12 horas    | frecuencia de consulta de las fuentes (6, 12 o 24 horas, 2 días o 1 semana); cada día si un tipo de residuo no tiene fecha conocida después de la próxima actualización |
+| Idioma de los textos enviados a las escenas y de los tipos de residuos | Automático  | nombres de calendario por defecto, mensajes de error en las variables de escena; desde Waste Collection Schedule 3.0, también los tipos de residuos estándar            |
 
-Renombrar y ocultar se aplican a todos los calendarios. Los nombres de los calendarios siguen el idioma de cada usuario.
+Renombrar y ocultar se aplican a todos los calendarios. Desde Waste Collection Schedule 3.0, las fuentes nombran los tipos de residuos estándar en este idioma, y renombrar y ocultar los reconocen en cualquiera de los cuatro idiomas. **Automático** toma el idioma del primer usuario que activa el calendario en **Mis calendarios** y después ya no cambia (inglés mientras tanto). Los nombres de los calendarios siguen el idioma de cada usuario.
+
+Un calendario configurado antes de Waste Collection Schedule 3.0 conserva los nombres anteriores de sus tipos («Envases» y no «Residuos reciclables»): sus escenas, renombrados y tipos ocultos siguen funcionando. Un tipo cuyo nombre anterior no se encuentra con certeza toma el nombre nuevo.
 
 ## Uso
 
@@ -101,7 +103,7 @@ Cada disparador puede filtrarse por un calendario. Un aviso se envía una sola v
 - **Varias fuentes coinciden**: copie la correcta, de la lista del mensaje, en **Fuente**.
 - **Falta un valor**: el mensaje de **Probar los calendarios** indica el campo que hay que rellenar; un parámetro sin campo va en **Parámetros avanzados** como `clave=valor`. Cuando la fuente los conoce, el mensaje propone los valores correctos (nombres de calles, municipios).
 - **Código INSEE**: municipio no encontrado, o varios municipios con el mismo nombre: añada el código postal.
-- **La fuente falló** o **tardó demasiado**: el sitio web de la fuente falla o ha cambiado, o ya no encuentra su dirección. La integración vuelve a intentarlo a los 15 minutos, después cada vez con menos frecuencia, y mientras tanto conserva las últimas fechas conocidas. Si persiste, compruebe si la fuente funciona en Home Assistant: si no, avise a [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues); la corrección llegará con una actualización de la integración.
+- **La fuente falló** o **tardó demasiado**: el sitio web de la fuente falla o ha cambiado, o ya no encuentra su dirección. La integración vuelve a intentarlo a los 15 minutos, después cada vez con menos frecuencia, y justo después de su propia actualización; mientras tanto conserva las últimas fechas conocidas. Si persiste, compruebe si la fuente funciona en Home Assistant: si no, avise a [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues); la corrección llegará con una actualización de la integración.
 - **Fechas erróneas o que faltan**: las fechas son las de la fuente. Compárelas con el sitio web de su operador e informe de la diferencia al proyecto de origen.
 - **No aparece ningún calendario tras activarla**: los calendarios se envían tras la primera actualización correcta de las fuentes; compruebe que **Sincronizar este calendario** está activado.
 - **No llega el aviso**: compruebe las horas de aviso en la configuración y el filtro de calendario de la escena.

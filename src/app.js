@@ -20,10 +20,11 @@ import { logger as sdkLogger } from '@gladysassistant/integration-sdk';
 import { drawBin, familyOfImageKey } from './bins.js';
 import { BridgeError } from './bridge.js';
 import { createCalendarSync } from './calendar.js';
-import { normalizeConfig } from './config.js';
+import { AUTO, normalizeConfig } from './config.js';
 import { dueReminders, fetchFailedData, TRIGGERS } from './events.js';
 import { LANGUAGES, pick, t, text, truncate } from './i18n.js';
-import { cleanCollections, scheduleName, upcomingDays } from './schedule.js';
+import { keepNames } from './names.js';
+import { cleanCollections, cleanTypeNames, scheduleName, upcomingDays } from './schedule.js';
 import { localClock } from './time.js';
 import { ALL, buildUpcomingWidget, relativeDay, WIDGET_ACTIONS, WIDGET_KEY } from './widgets.js';
 
@@ -47,6 +48,7 @@ const MAX_MESSAGE = 1800;
  * @param {object} deps - Dependencies.
  * @param {object} deps.bridge - Engine client (bridge.js).
  * @param {object} deps.store - State file (store.js).
+ * @param {string} [deps.version] - Version of the integration.
  * @param {Function} [deps.now] - Clock.
  * @param {string} [deps.timeZone] - Timezone of the house (TZ by default).
  * @param {Function} [deps.sleep] - Delay between calendar writes.
@@ -55,9 +57,10 @@ const MAX_MESSAGE = 1800;
  */
 export function createApp(
   gladys,
-  { bridge, store, now = () => new Date(), timeZone, sleep, logger = sdkLogger },
+  { bridge, store, version, now = () => new Date(), timeZone, sleep, logger = sdkLogger },
 ) {
-  let config = normalizeConfig(gladys.config ?? {});
+  // Its `language` is always a real one: `auto` is resolved (readConfig).
+  let config = withLanguage(normalizeConfig(gladys.config ?? {}), store.language());
   let today = null;
   let timer = null;
   let ticking = null;
@@ -70,6 +73,52 @@ export function createApp(
 
   const clock = () => localClock(now(), timeZone);
   const currentDay = () => clock().date;
+
+  // --- Language -------------------------------------------------------------------
+
+  /**
+   * The language of Gladys: the one of the first user who enabled the calendar
+   * (the host API gives no other). Kept once known: the names must not change
+   * when the users do. English until then.
+   */
+  const gladysLanguage = async () => {
+    if (!store.language()) {
+      const accounts = (await safely(() => gladys.getCalendarAccounts())) ?? [];
+      const language = accounts
+        .map((account) => account.user?.language)
+        .find((candidate) => LANGUAGES.includes(candidate));
+      if (language) {
+        logger.info(`language of Gladys: ${language}`);
+        store.setLanguage(language);
+      }
+    }
+    return store.language();
+  };
+
+  const readConfig = async (raw) => {
+    const next = normalizeConfig(raw ?? {});
+    return withLanguage(next, next.language === AUTO ? await gladysLanguage() : null);
+  };
+
+  /**
+   * `en` was the default before `auto`, and Gladys saves the defaults with the
+   * form: once, a stored `en` becomes `auto`. Chosen again, it stays.
+   */
+  const moveToAutoLanguage = async (raw) => {
+    if (store.languageMoved()) {
+      return raw;
+    }
+    if (raw?.language === 'en') {
+      try {
+        await gladys.setConfig({ language: AUTO });
+      } catch (error) {
+        logger.warn(`language: ${error.message}`);
+        return raw;
+      }
+    }
+    store.markLanguageMoved();
+    return raw?.language === 'en' ? { ...raw, language: AUTO } : raw;
+  };
 
   // --- Names ----------------------------------------------------------------------
 
@@ -112,8 +161,10 @@ export function createApp(
 
   // --- Views of the schedules ------------------------------------------------
 
-  const collectionsOf = (slot, day = currentDay()) =>
-    cleanCollections(store.slot(slot.slot).raw, config, day);
+  const collectionsOf = (slot, day = currentDay()) => {
+    const record = store.slot(slot.slot);
+    return cleanCollections(record.raw, config, day, record);
+  };
 
   /** @param {string} language - Names in that language. */
   const schedulesIn = (language) =>
@@ -204,6 +255,8 @@ export function createApp(
           country: slot.country,
           address: slot.address,
           args: slot.args,
+          // Waste Collection Schedule 3.0 names its standard waste types in it.
+          language: config.language,
         });
       } catch (error) {
         result = {
@@ -222,12 +275,20 @@ export function createApp(
       logger.info(
         `schedule ${slot.slot} (${result.module ?? slot.source}): ${raw.length} collections`,
       );
-      return store.updateSlot(slot.slot, {
+      const fetched = {
         signature: slot.signature,
+        raw,
+        typeNames: cleanTypeNames(result.type_names),
+        standardTypes: result.standard_types === true,
+        module: typeof result.module === 'string' ? result.module : null,
+      };
+      return store.updateSlot(slot.slot, {
+        ...fetched,
+        ...keepNames(before, fetched),
         title: typeof result.title === 'string' ? result.title : null,
         fetchedAt: attempt,
         lastAttempt: attempt,
-        raw,
+        language: config.language,
         error: null,
         failures: 0,
       });
@@ -299,6 +360,11 @@ export function createApp(
       );
       return at - record.lastAttempt >= delay;
     }
+    // The waste types were named in another language: fetch them in this one.
+    // (A record from before the language was sent has none: no refetch.)
+    if (record.language && record.language !== config.language) {
+      return true;
+    }
     return at - (record.fetchedAt ?? 0) >= refreshPeriod(record, period);
   };
 
@@ -318,13 +384,31 @@ export function createApp(
     const fetchedOn = localClock(new Date(record.fetchedAt), timeZone).date;
     const nextUpdate = localClock(new Date(record.fetchedAt + period), timeZone).date;
     const lastOfType = new Map();
-    for (const { date, type } of cleanCollections(record.raw, config, fetchedOn)) {
+    for (const { date, type } of cleanCollections(record.raw, config, fetchedOn, record)) {
       if (date >= fetchedOn && date > (lastOfType.get(type) ?? '')) {
         lastOfType.set(type, date);
       }
     }
     const runsOut = [...lastOfType.values()].some((date) => date <= nextUpdate);
     return runsOut || lastOfType.size === 0 ? AT_LEAST_DAILY_MS : period;
+  };
+
+  /**
+   * An update may bring the missing source of a schedule or repair a failing
+   * one: the first start of a new version asks for them again at once, instead
+   * of up to a day later. The error stays until then, so `fetch_failed` is not
+   * fired again if nothing changed.
+   */
+  const retryAfterUpdate = () => {
+    if (!version || store.appVersion() === version) {
+      return;
+    }
+    for (const slot of store.slots()) {
+      if (store.slot(slot).error) {
+        store.updateSlot(slot, { lastAttempt: null, failures: 0 });
+      }
+    }
+    store.setAppVersion(version);
   };
 
   // --- Publishing --------------------------------------------------------------
@@ -565,8 +649,9 @@ export function createApp(
   // --- Handlers ------------------------------------------------------------------------
 
   gladys.on('connected', async () => {
-    config = normalizeConfig(gladys.config ?? {});
+    config = await readConfig(await moveToAutoLanguage(gladys.config));
     dropRemovedSlots();
+    retryAfterUpdate();
     await loadHouses();
     logger.info(`connected, ${config.slots.length} schedule(s)`);
     lastConnection = null;
@@ -577,7 +662,7 @@ export function createApp(
   });
 
   gladys.onConfigUpdated(async (raw) => {
-    config = normalizeConfig(raw ?? {});
+    config = await readConfig(raw);
     dropRemovedSlots();
     // A house may have been added or renamed since the connection.
     await loadHouses();
@@ -587,7 +672,13 @@ export function createApp(
   });
 
   gladys.onCalendarAccountUpdated(async (userSelector) => {
+    // The first user of the calendar tells the language of Gladys.
+    if (config.autoLanguage) {
+      const language = await gladysLanguage();
+      config = withLanguage(config, language);
+    }
     await calendarSync.syncUser(userSelector);
+    tick();
   });
 
   gladys.onWidgetGet(WIDGET_KEY, async ({ settings }) =>
@@ -721,6 +812,17 @@ export function createApp(
     /** For the tests: what the next collection is. */
     nextCollection: (wasteType) => nextCollection(config.slots, wasteType),
   };
+}
+
+/**
+ * @description Replace `auto` by the language of Gladys.
+ * @param {object} config - From normalizeConfig (or already resolved).
+ * @param {string|null} language - The language of Gladys, null while unknown.
+ * @returns {object} The configuration, `autoLanguage` telling where it comes from.
+ */
+function withLanguage(config, language) {
+  const autoLanguage = config.autoLanguage || config.language === AUTO;
+  return autoLanguage ? { ...config, autoLanguage, language: language ?? 'en' } : config;
 }
 
 // The form field of each kind of parameter (python/bridge.py FIELD_PARAMS).

@@ -4,7 +4,7 @@
 
 Diese Integration bringt die Abfuhrtermine Ihrer Adresse in Gladys Assistant: in den Gladys-Kalender, als Erinnerung am Vorabend und in ein Dashboard-Widget mit den nächsten Abholungen.
 
-Die Termine stammen aus [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), der von Home-Assistant-Nutzern bekannten Bibliothek: fast 1.000 Quellen, Gemeinden und Entsorger aus rund dreißig Ländern, Apps (Abfall.IO, Abfall+, MüllMax…) und jeder ICS-Kalenderlink. Die Bibliothek läuft unverändert im Container der Integration.
+Die Termine stammen aus [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule), der von Home-Assistant-Nutzern bekannten Bibliothek: über 1.100 Quellen, Gemeinden und Entsorger aus rund dreißig Ländern, Apps (Abfall.IO, Abfall+, MüllMax…) und jeder ICS-Kalenderlink. Die Bibliothek läuft unverändert im Container der Integration.
 
 - **Kalender**: ein Kalender pro Abfuhrplan („Müllabfuhr – Zuhause“) für jeden Benutzer, der die Integration aktiviert, mit einem ganztägigen Termin pro Abholung und Abfallart.
 - **Widget** „Nächste Abholungen“: die nächsten Abholtage, jeweils mit einer Tonne in der passenden Farbe.
@@ -50,16 +50,18 @@ Manche Orte werden von einem Entsorger mit anderem Namen bedient (ein Ort eines 
 
 ### Abfallarten, Erinnerungen und Aktualisierung
 
-| Feld                                   | Standard   | Zweck                                                                                                                                                                        |
-| -------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Umbenennen                             | leer       | Paare `Original=Neu`, getrennt durch Semikolons: `Gelbe Tonne=Wertstoffe`                                                                                                    |
-| Ausblenden                             | leer       | zu ignorierende Arten, getrennt durch Semikolons: `Weihnachtsbäume; Sperrmüll`                                                                                               |
-| Erinnerung am Vorabend                 | 19:00      | Uhrzeit der Auslöser „Müllabfuhr morgen“, oder Aus                                                                                                                           |
-| Erinnerung am Morgen                   | 06:00      | Uhrzeit des Auslösers „Müllabfuhr heute“, oder Aus                                                                                                                           |
-| Termine aktualisieren alle             | 12 Stunden | wie oft die Quellen abgefragt werden (6, 12 oder 24 Stunden, 2 Tage oder 1 Woche); täglich, wenn eine Abfallart nach der nächsten Aktualisierung keinen bekannten Termin hat |
-| Sprache der an Szenen gesendeten Texte | Englisch   | Standardnamen der Abfuhrpläne und Fehlermeldungen in den Szenen-Variablen                                                                                                    |
+| Feld                                                       | Standard    | Zweck                                                                                                                                                                        |
+| ---------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Umbenennen                                                 | leer        | Paare `Original=Neu`, getrennt durch Semikolons: `Gelbe Tonne=Wertstoffe`                                                                                                    |
+| Ausblenden                                                 | leer        | zu ignorierende Arten, getrennt durch Semikolons: `Weihnachtsbäume; Sperrmüll`                                                                                               |
+| Erinnerung am Vorabend                                     | 19:00       | Uhrzeit der Auslöser „Müllabfuhr morgen“, oder Aus                                                                                                                           |
+| Erinnerung am Morgen                                       | 06:00       | Uhrzeit des Auslösers „Müllabfuhr heute“, oder Aus                                                                                                                           |
+| Termine aktualisieren alle                                 | 12 Stunden  | wie oft die Quellen abgefragt werden (6, 12 oder 24 Stunden, 2 Tage oder 1 Woche); täglich, wenn eine Abfallart nach der nächsten Aktualisierung keinen bekannten Termin hat |
+| Sprache der an Szenen gesendeten Texte und der Abfallarten | Automatisch | Standardnamen der Abfuhrpläne, Fehlermeldungen in den Szenen-Variablen; ab Waste Collection Schedule 3.0 auch die Standard-Abfallarten                                       |
 
-Umbenennen und Ausblenden gelten für alle Abfuhrpläne. Die Kalendernamen folgen der Sprache jedes Benutzers.
+Umbenennen und Ausblenden gelten für alle Abfuhrpläne. Ab Waste Collection Schedule 3.0 benennen die Quellen die Standard-Abfallarten in dieser Sprache, und Umbenennen und Ausblenden erkennen sie in jeder der vier Sprachen. **Automatisch** übernimmt die Sprache des ersten Benutzers, der den Kalender unter **Meine Kalender** aktiviert, und ändert sich danach nicht mehr (bis dahin Englisch). Die Kalendernamen folgen der Sprache jedes Benutzers.
+
+Ein Abfuhrplan, der vor Waste Collection Schedule 3.0 eingerichtet wurde, behält die bisherigen Namen seiner Abfallarten („Gelbe Tonne“ und nicht „Wertstoffe“): Ihre Szenen, Umbenennungen und ausgeblendeten Arten funktionieren weiter. Eine Art, deren bisheriger Name nicht mit Sicherheit gefunden wird, erhält den neuen Namen.
 
 ## Verwendung
 
@@ -101,7 +103,7 @@ Jeder Auslöser lässt sich nach einem Abfuhrplan filtern. Eine Erinnerung kommt
 - **Mehrere Quellen passen**: Übernehmen Sie die richtige aus der Liste der Meldung unter **Quelle**.
 - **Ein Wert fehlt**: Die Meldung von **Abfuhrpläne testen** nennt das auszufüllende Feld; ein Parameter ohne Feld kommt als `schlüssel=wert` unter **Erweiterte Parameter**. Wenn die Quelle sie kennt, schlägt die Meldung die richtigen Werte vor (Straßennamen, Orte).
 - **INSEE-Code**: Ort nicht gefunden oder mehrere Orte gleichen Namens: Geben Sie die Postleitzahl an.
-- **Die Quelle ist fehlgeschlagen** oder **hat zu lange gebraucht**: Die Website der Quelle ist gestört oder hat sich geändert, oder sie findet Ihre Adresse nicht mehr. Die Integration versucht es nach 15 Minuten erneut, dann immer seltener, und behält in der Zwischenzeit die letzten bekannten Termine. Hält es an, prüfen Sie, ob die Quelle in Home Assistant funktioniert: Falls nicht, melden Sie es bei [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues); die Korrektur kommt mit einem Update der Integration.
+- **Die Quelle ist fehlgeschlagen** oder **hat zu lange gebraucht**: Die Website der Quelle ist gestört oder hat sich geändert, oder sie findet Ihre Adresse nicht mehr. Die Integration versucht es nach 15 Minuten erneut, dann immer seltener, und sofort nach ihrem eigenen Update; in der Zwischenzeit behält sie die letzten bekannten Termine. Hält es an, prüfen Sie, ob die Quelle in Home Assistant funktioniert: Falls nicht, melden Sie es bei [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule/issues); die Korrektur kommt mit einem Update der Integration.
 - **Falsche oder fehlende Termine**: Die Termine sind die der Quelle. Vergleichen Sie mit der Website Ihres Entsorgers und melden Sie Abweichungen dort, wo die Quelle gepflegt wird.
 - **Kein Kalender nach dem Aktivieren**: Die Kalender werden nach der ersten erfolgreichen Aktualisierung der Quellen übertragen; prüfen Sie, ob **Diesen Kalender synchronisieren** eingeschaltet ist.
 - **Keine Erinnerung**: Prüfen Sie die Erinnerungszeiten in der Konfiguration und den Abfuhrplan-Filter der Szene.
