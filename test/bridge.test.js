@@ -143,6 +143,61 @@ test(
   },
 );
 
+test('fetch: what a tie lists is found again when copied into Source', { skip }, async () => {
+  const { bridge, cleanup } = fixtureBridge();
+  const fetch = (source, country) => bridge.fetch({ source, country, args: { insee_code: '1' } });
+  try {
+    // One title for several sources: the module, and the defaults that differ.
+    const tie = await fetch('twin', 'Neverland');
+    assert.equal(tie.kind, 'ambiguous');
+    assert.deepEqual(tie.suggestions, [
+      'Twin Pines (fake_metropole_fr)',
+      'Twin Pines (fake_town, city=Shelbyville)',
+      'Twin Pines (fake_town, city=Springfield)',
+    ]);
+    assert.deepEqual((await fetch(tie.suggestions[0], 'Neverland')).missing, [
+      { name: 'street', field: 'street', label: { en: 'Street', fr: 'Rue' } },
+    ]);
+    for (const country of ['Neverland', undefined]) {
+      const [, copied] = (await fetch('Twin Pines', country)).suggestions;
+      const answer = await bridge.fetch({ source: copied, country });
+      assert.equal(answer.ok, true, `${copied}: ${JSON.stringify(answer)}`);
+      assert.equal(answer.title, 'Twin Pines');
+    }
+    // Several countries: the country, accepted too.
+    const [france] = (await bridge.fetch({ source: 'Fakeville' })).suggestions;
+    assert.equal(france, 'Fakeville (France)');
+    assert.equal((await fetch(france)).missing[0].name, 'street');
+    assert.equal((await fetch('Twin Pines (nope)', 'Neverland')).kind, 'no_source');
+  } finally {
+    cleanup();
+  }
+});
+
+test('a town that lost its own title in 3.0 still finds its source', { skip }, async () => {
+  const { bridge, cleanup } = fixtureBridge();
+  try {
+    for (const city of ['Mérignac', 'merignac']) {
+      const answer = await bridge.fetch({
+        country: 'France',
+        address: { city, street: 'Rue Haute', number: '3' },
+      });
+      assert.equal(answer.title, 'Mérignac');
+      assert.equal(answer.collections[0].type, '3 Rue Haute;Mérignac');
+    }
+    const found = await bridge.search('merignac');
+    assert.deepEqual(
+      found.results.map(({ title, module }) => [title, module]),
+      [['Mérignac', 'opendata_bordeauxmetropole_fr']],
+    );
+    // The title of the library is still there.
+    const metropole = await bridge.search('Bordeaux Métropole');
+    assert.equal(metropole.results[0].title, 'Bordeaux Métropole');
+  } finally {
+    cleanup();
+  }
+});
+
 test(
   'fetch: the address goes to the parameters of the source, the advanced ones win',
   { skip },
@@ -245,7 +300,7 @@ test('search: by title, accents ignored, parameters read from the source', { ski
     );
     assert.equal((await bridge.search('NÉVERLAND shelby')).total, 1);
     assert.equal((await bridge.search('x')).kind, 'request');
-    assert.deepEqual(await bridge.version(), { ok: true, version: '9.9.9', sources: 6 });
+    assert.deepEqual(await bridge.version(), { ok: true, version: '9.9.9', sources: 7 });
   } finally {
     cleanup();
   }

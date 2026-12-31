@@ -119,6 +119,22 @@ TERM_FIELDS = {
 }
 TEXT_WIDGETS = {"text", "postcode", "address"}
 
+# The towns of Bordeaux Métropole had a title each in sources.json before 3.0,
+# which only has "Bordeaux Métropole": a schedule set up with just its town
+# would no longer find its source. Their entries of 2.37.2, given back.
+FORMER_ENTRIES = {
+    "France": [
+        {"title": town, "module": "opendata_bordeauxmetropole_fr", "default_params": {"city": town}}
+        for town in (
+            "Ambarès-et-Lagrave", "Ambès", "Blanquefort", "Bordeaux", "Bruges", "Bègles",
+            "Eysines", "Gradignan", "Le Bouscat", "Le Haillan", "Le Taillan-Médoc",
+            "Martignas-sur-Jalle", "Mérignac", "Parempuyre", "Pessac",
+            "Saint-Aubin-de-Médoc", "Saint-Louis-de-Montferrand", "Saint-Médard-en-Jalles",
+            "Saint-Vincent-de-Paul", "Talence", "Villenave-d'Ornon",
+        )
+    ],
+}
+
 
 def respond(payload):
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str))
@@ -426,7 +442,8 @@ def resolve_source(text, country, address):
     searched, in the chosen country, by the given source or else by the town:
     the exact title first, then the titles starting with it, then the titles
     containing every word. A tie between entries that do not mean the same
-    thing is an `ambiguous` error listing them, never a guess.
+    thing is an `ambiguous` error listing them, never a guess; what it lists
+    is accepted here as it is (entry_labels), with or without the country.
     """
     text = str(text or "").strip()
     if text and valid_module_name(text) and os.path.isfile(source_file(text)):
@@ -436,32 +453,50 @@ def resolve_source(text, country, address):
         if address.get("url"):
             return {"ok": True, "module": "ics", "title": None, "default_params": {}}
         return fail("no_source", "no source and no town")
-    sources = load_json("sources.json")
+    sources = load_sources()
     wanted = normalize(country or "")
-    words = normalize(query).split()
+    joined = " ".join(normalize(query).split())
+    for name in sources:
+        suffix = f" ({normalize(name)})"
+        if joined.endswith(suffix):
+            wanted, joined = normalize(name), joined[: -len(suffix)]
+            break
+    words = joined.split()
     best = None
+    listed = []
     for name, entries in sources.items():
         if wanted and normalize(name) != wanted:
             continue
         for entry in entries:
             title = normalize(entry.get("title", ""))
+            if joined.startswith(f"{title} ("):
+                listed.append((name, entry))
             if not all(word in title for word in words):
                 continue
-            joined = " ".join(words)
             rank = 0 if title == joined else 1 if title.startswith(joined) else 2
             if best is None or rank < best[0]:
                 best = (rank, [(name, entry)])
             elif rank == best[0]:
                 best[1].append((name, entry))
-    if best is None:
+    copied = [
+        (name, entry)
+        for label, name, entry in entry_labels(listed)
+        if " ".join(normalize(label).split()) == joined
+    ]
+    if best is None and not copied:
         return fail("no_source", f"no source for {query}", query=query)
-    candidates = best[1]
+    candidates = copied or best[1]
     distinct = {
         (entry.get("module"), json.dumps(entry.get("default_params") or {}, sort_keys=True))
         for _name, entry in candidates
     }
     if len(distinct) > 1:
-        titles = sorted({f"{entry.get('title')} ({name})" for name, entry in candidates})
+        titles = sorted(
+            {
+                label if wanted else f"{label} ({name})"
+                for label, name, _entry in entry_labels(candidates)
+            }
+        )
         return fail(
             "ambiguous",
             f"several sources for {query}",
@@ -478,6 +513,34 @@ def resolve_source(text, country, address):
         "title": entry.get("title"),
         "default_params": entry.get("default_params") or {},
     }
+
+
+def entry_labels(entries):
+    """`[(label, country, entry)]`: how to name entries of sources.json so that
+    each one is found again. The title is enough, unless several sources of a
+    country share it: then the module too, and the defaults that differ."""
+    twins = {}
+    for name, entry in entries:
+        key = (entry.get("module"), json.dumps(entry.get("default_params") or {}, sort_keys=True))
+        twins.setdefault((name, normalize(entry.get("title", ""))), {}).setdefault(key, entry)
+    labels = []
+    for (name, _title), group in twins.items():
+        for entry in group.values():
+            label = entry.get("title", "")
+            if len(group) > 1:
+                others = [
+                    other.get("default_params") or {}
+                    for other in group.values()
+                    if other.get("module") == entry.get("module")
+                ]
+                own = [
+                    f"{key}={value}"
+                    for key, value in (entry.get("default_params") or {}).items()
+                    if any(other.get(key) != value for other in others)
+                ]
+                label = f"{label} ({', '.join([str(entry.get('module')), *own])})"
+            labels.append((label, name, entry))
+    return labels
 
 
 def build_args(params, defaults, address, extra, labels):
@@ -797,13 +860,28 @@ def load_json(name):
         return {}
 
 
+def load_sources():
+    """sources.json, with the FORMER_ENTRIES that it no longer has."""
+    sources = load_json("sources.json")
+    for country, former in FORMER_ENTRIES.items():
+        entries = sources.get(country, [])
+        modules = {entry.get("module") for entry in entries}
+        titles = {normalize(entry.get("title", "")) for entry in entries}
+        entries.extend(
+            entry
+            for entry in former
+            if entry["module"] in modules and normalize(entry["title"]) not in titles
+        )
+    return sources
+
+
 def search(request):
     query = normalize(request.get("query") or "").strip()
     limit = max(1, min(int(request.get("limit") or 8), 20))
     if len(query) < 2:
         return fail("request", "type at least 2 characters")
     words = query.split()
-    sources = load_json("sources.json")
+    sources = load_sources()
     metadata = load_json("source_metadata.json")
     matches = []
     for country, entries in sources.items():
