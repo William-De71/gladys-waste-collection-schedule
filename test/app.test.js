@@ -690,6 +690,49 @@ const standard = (args, { language }) => {
   };
 };
 
+test('a weekly refresh: a type hidden by its former name or another language does not count', async () => {
+  // Emballages lasts the whole season; the two hidden types have one date left.
+  const season = ['2026-10-19', '2026-11-02', '2026-11-16', '2026-11-30'];
+  const entry = (date, type, id) => ({ date, type, icon: null, type_id: id, label: type });
+  let answer = {
+    ...FORMER,
+    collections: [
+      ...season.map((date) => ({ date, type: 'Emballages', icon: null })),
+      { date: '2026-10-17', type: 'Papiers', icon: null },
+    ],
+  };
+  const { app, bridge, clock, cleanup } = await setup({
+    config: { ...CONFIG, refresh_hours: '168', hide: 'Papiers; Restmüll' },
+    answers: { opendata_bordeauxmetropole_fr: () => structuredClone(answer) },
+  });
+  const day = 24 * 60 * 60 * 1000;
+  const start = new Date('2026-10-15T08:00:00Z').getTime();
+  try {
+    answer = {
+      ...FORMER,
+      standard_types: true,
+      type_names: { ...STANDARD_NAMES, paper: ['Paper', 'Papier', 'Altpapier', 'Papel'] },
+      collections: [
+        ...season.map((date) => entry(date, 'Emballages', 'recyclables')),
+        { ...entry('2026-10-17', 'Papier', 'paper'), label: 'Papiers' },
+        { ...entry('2026-10-18', 'Ordures ménagères', 'general_waste'), label: 'OM' },
+      ],
+    };
+    await app.refresh();
+    assert.equal(bridge.calls.length, 2);
+    for (let days = 1; days <= 6; days += 1) {
+      clock.set(start + days * day);
+      await app.tick();
+      assert.equal(bridge.calls.length, 2, `day ${days}`);
+    }
+    clock.set(start + 7 * day);
+    await app.tick();
+    assert.equal(bridge.calls.length, 3);
+  } finally {
+    cleanup();
+  }
+});
+
 test('from 2.x to 3.0: the names, the event ids, the renames and the reminders stay', async () => {
   let version = FORMER;
   const answers = {
